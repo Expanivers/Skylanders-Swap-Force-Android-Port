@@ -19,8 +19,11 @@ def patch(path, *subs, append=""):
     for old, new in subs:
         assert s.count(old) == 1, "%s: %d matches for %r" % (path, s.count(old), old[:70])
         s = s.replace(old, new)
-    with open(os.path.join(DST, path), "w", encoding="utf-8", newline="\n") as f:
-        f.write(s + append)
+    to, new = os.path.join(DST, path), s + append
+    if os.path.exists(to) and open(to, encoding="utf-8", newline="").read() == new:
+        return  # unchanged: a new date would make the build compile everything that includes it
+    with open(to, "w", encoding="utf-8", newline="\n") as f:
+        f.write(new)
     print("patched", path)
 
 
@@ -36,8 +39,8 @@ patch(R + "core.cpp", ("kTextSize = 0x01000000;  // 16 MiB covers cking.rpx .tex
 patch(R + "main.cpp",
       ('"/code/cking.rpx"', '"/code/nova-cafe-fin.rpx"'),
       ('mem::write_cstr(arg0, "cking.rpx", 16);', 'mem::write_cstr(arg0, "nova-cafe-fin", 16);'),
-      ("    dispatch::init();\n", "    dispatch::init();\n    swap_levels_init();\n    gate_cheat_init();\n    swap_options_init();\n    dialog_skip_init();\n    zone_cheat_init();\n    progress_cheat_init();\n    quick_start_init();\n    swap_state_init();\n"),
-      ("void mem_setup_heaps(uint32_t data_end);\n", "void mem_setup_heaps(uint32_t data_end);\nvoid swap_levels_init();  // hle/swap_levels.cpp\nvoid gate_cheat_init();   // hle/gate_cheat.cpp\nvoid swap_options_init(); // swap_options.cpp\nvoid dialog_skip_init();  // hle/dialog_skip.cpp\nvoid zone_cheat_init();   // hle/zone_cheat.cpp\nvoid progress_cheat_init();  // hle/progress_cheat.cpp\nvoid quick_start_init();  // hle/quick_start.cpp\nvoid swap_state_init();   // hle/swap_state.cpp\n"),
+      ("    dispatch::init();\n", "    dispatch::init();\n    swap_levels_init();\n    gate_cheat_init();\n    swap_options_init();\n    dialog_skip_init();\n    zone_cheat_init();\n    life_cheat_init();\n    progress_cheat_init();\n    quick_start_init();\n    swap_state_init();\n"),
+      ("void mem_setup_heaps(uint32_t data_end);\n", "void mem_setup_heaps(uint32_t data_end);\nvoid swap_levels_init();  // hle/swap_levels.cpp\nvoid gate_cheat_init();   // hle/gate_cheat.cpp\nvoid swap_options_init(); // swap_options.cpp\nvoid dialog_skip_init();  // hle/dialog_skip.cpp\nvoid zone_cheat_init();   // hle/zone_cheat.cpp\nvoid life_cheat_init();   // hle/life_cheat.cpp\nvoid progress_cheat_init();  // hle/progress_cheat.cpp\nvoid quick_start_init();  // hle/quick_start.cpp\nvoid swap_state_init();   // hle/swap_state.cpp\n"),
       ("[boot] Wind Waker HD %s", "[boot] SWAP Force port %s"))
 # Zelda features that touch the game's memory or its pacing stay off
 patch(R + "aspect.cpp", ("float on_swap() {\n", "float on_swap() {\n    return 16.0f / 9.0f;  // SWAP Force: no Zelda projections to update\n"))
@@ -1765,6 +1768,8 @@ patch(R + "overlay/overlay.cpp",
        "        if (!getenv(\"WWHD_CHEAT_GATES\") && hostui::get(\"cheatGates\", v)) gate_cheat::set_enabled(v == \"1\");\n"
        "        lang::load();\n"
        "        if (!getenv(\"WWHD_CHEAT_ZONES\") && hostui::get(\"cheatZones\", v)) zone_cheat::set_enabled(v == \"1\");\n"
+       "        if (!getenv(\"WWHD_CHEAT_LIFE\") && hostui::get(\"cheatLife\", v)) life_cheat::set_invincible(v == \"1\");\n"
+       "        if (hostui::get(\"autoState\", v)) swap_state::set_auto_minutes(atoi(v.c_str()));\n"
        "        if (!getenv(\"WWHD_QUICK_START\") && hostui::get(\"quickStart\", v)) quick_start::set_enabled(v == \"1\");\n"
        "        if (!getenv(\"WWHD_AUTO_SKIP\") && hostui::get(\"autoSkip\", v)) dialog_skip::set_auto_skip(v == \"1\");\n"
        "        if (hostui::get(\"touchOpacity\", v)) touch_pad::set_opacity((float)atof(v.c_str()));\n"
@@ -1780,7 +1785,7 @@ patch(R + "overlay/overlay.cpp",
       ('"The Legend of Zelda: The Wind Waker HD - native port (%s host, %s renderer)"', '"Skylanders SWAP Force - native port (%s host, %s renderer)"'),
       ('        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",\n', '        "/system/fonts/Roboto-Regular.ttf",\n        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",\n'),
       ('#include "../aspect.h"\n', '#include "../aspect.h"\n#include "../hle/portal.h"\n'),
-      ('#include "text_entry.h"\n', '#include "text_entry.h"\n#include "figures.h"\n#include "../hle/figure_edit.h"\n#include "../hle/gate_cheat.h"\n#include "../hle/swap_state.h"\n#include "../hle/dialog_skip.h"\n#include "../hle/zone_cheat.h"\n#include "../hle/progress_cheat.h"\n#include "../hle/quick_start.h"\n#include "../swap_options.h"\n#include "../gfx/display_modes.h"\n#include "touch_pad.h"\n'),
+      ('#include "text_entry.h"\n', '#include "text_entry.h"\n#include "figures.h"\n#include "../hle/figure_edit.h"\n#include "../hle/gate_cheat.h"\n#include "../hle/life_cheat.h"\n#include "../hle/swap_state.h"\n#include "../hle/dialog_skip.h"\n#include "../hle/zone_cheat.h"\n#include "../hle/progress_cheat.h"\n#include "../hle/quick_start.h"\n#include "../swap_options.h"\n#include "../gfx/display_modes.h"\n#include "touch_pad.h"\n'),
       ("    if (!open && !perf && !text && !panel && toast.empty()) {", "    const bool touch = !open && !text && touch_pad::visible();\n    if (!open && !perf && !text && !panel && !touch && toast.empty()) {"),
       ("    const std::string toast = open ? std::string() : ss::last_message();","    const std::string toast = open ? std::string() : swap_state::message();"),
       ("    if (open) settings_window();\n    if (text) {", "    if (touch) touch_pad::draw(io.DisplaySize.x, io.DisplaySize.y);\n    if (open && g_view == kViewFigures) figure_menu();\n    else if (open) settings_page();\n    if (text) {"))

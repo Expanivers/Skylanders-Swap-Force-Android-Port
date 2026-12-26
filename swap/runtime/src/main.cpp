@@ -57,6 +57,7 @@ void gate_cheat_init();   // hle/gate_cheat.cpp
 void swap_options_init(); // swap_options.cpp
 void dialog_skip_init();  // hle/dialog_skip.cpp
 void zone_cheat_init();   // hle/zone_cheat.cpp
+void life_cheat_init();   // hle/life_cheat.cpp
 void progress_cheat_init();  // hle/progress_cheat.cpp
 void quick_start_init();  // hle/quick_start.cpp
 void swap_state_init();   // hle/swap_state.cpp
@@ -439,6 +440,7 @@ int main(int argc, char** argv) {
     swap_options_init();
     dialog_skip_init();
     zone_cheat_init();
+    life_cheat_init();
     progress_cheat_init();
     quick_start_init();
     swap_state_init();

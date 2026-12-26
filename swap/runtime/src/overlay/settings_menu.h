@@ -303,17 +303,32 @@ void page_states() {
                            "Gold und Fortschritt auf den Moment zur\xC3\xBC""ck. Ein Platz braucht rund 500 MB.",
                            "Keeps exactly this moment, even after a restart. Loading opens the level and also sets "
                            "gold and progress back to that moment. A slot takes about 500 MB."), 0));
+    const int minutes[] = {0, 5, 10, 15, 30};
+    int on = -1;
+    for (int i = 0; i < 5; i++) if (minutes[i] == swap_state::auto_minutes()) on = i;
+    if (const int i = choice(tr("Automatisch speichern", "Save automatically"),
+                             tr("Alle so vielen Spielminuten, auf einen eigenen Platz. Das Spiel steht dabei kurz still.",
+                                "Every so many minutes of play, in a slot of its own. The game stops for a moment."),
+                             {tr("Aus", "Off"), "5", "10", "15", "30"}, on, 84); i >= 0) {
+        swap_state::set_auto_minutes(minutes[i]);
+        hostui::set("autoState", std::to_string(minutes[i]));
+    }
     const bool busy = swap_state::busy();
-    for (int slot = 1; slot <= swap_state::kSlots; slot++) {
+    for (int slot = 1; slot <= swap_state::kAuto; slot++) {
         const swap_state::Info i = swap_state::info(slot);
         const std::string text = !i.used ? tr("Leer", "Empty") : i.when + (i.usable ? "" : tr(" \xE2\x80\x93 aus einer anderen Version, nicht mehr ladbar", " \xE2\x80\x93 from another version, can no longer be loaded"));
-        const std::string title = tr("Platz ", "Slot ") + std::to_string(slot);
-        const float next = setting(title.c_str(), text.c_str(), 348);
+        const bool by_itself = slot == swap_state::kAuto;
+        if (by_itself && !i.used && !swap_state::auto_minutes()) continue;
+        const std::string title = by_itself ? tr("Automatisch", "Automatic") : tr("Platz ", "Slot ") + std::to_string(slot);
+        const float next = setting(title.c_str(), text.c_str(), by_itself ? 170 : 348);
         ImGui::PushID(slot);
-        ImGui::BeginDisabled(busy || !swap_state::supported());
-        const bool save = pill("s", tr("Speichern", "Save"), ImVec2(170, 46), false, 0, 20) && !S.dragged;
-        ImGui::EndDisabled();
-        ImGui::SameLine(0, 8);
+        bool save = false;
+        if (!by_itself) {
+            ImGui::BeginDisabled(busy || !swap_state::supported());
+            save = pill("s", tr("Speichern", "Save"), ImVec2(170, 46), false, 0, 20) && !S.dragged;
+            ImGui::EndDisabled();
+            ImGui::SameLine(0, 8);
+        }
         ImGui::BeginDisabled(busy || !i.usable);
         const bool load = pill("l", tr("Laden", "Load"), ImVec2(170, 46), i.usable, IM_COL32(38, 150, 196, 255), 20) && !S.dragged;
         ImGui::EndDisabled();
@@ -326,6 +341,23 @@ void page_states() {
 }
 
 void page_cheats() {
+    if (toggle(tr("Unsterblich", "Invincible"), tr("Deine Skylander verlieren keine Energie mehr. Gegner bleiben normal.",
+                  "Your Skylanders lose no more health. Enemies stay as they are."), life_cheat::invincible())) {
+        const bool v = !life_cheat::invincible();
+        life_cheat::set_invincible(v);
+        hostui::set("cheatLife", v ? "1" : "0");
+    }
+    const int revived = life_cheat::revived();
+    static bool asked = false;
+    const std::string result = !asked || revived == -2 ? tr("Ersch\xC3\xB6""pfte Skylander sind in diesem Level sofort wieder einsatzbereit.",
+                                                         "Exhausted Skylanders can be used again in this level right away.")
+                             : revived == -1 ? tr("Geht nur im Spiel, mit einer Figur auf dem Portal.", "Only works in the game, with a figure on the portal.")
+                             : revived == 0 ? tr("Es war keiner ersch\xC3\xB6""pft.", "None was exhausted.")
+                             : std::to_string(revived) + tr(" wiederbelebt.", " revived.");
+    if (press(tr("Alle Skylander wiederbeleben", "Revive all Skylanders"), result.c_str(), tr("Beleben", "Revive"))) {
+        life_cheat::revive_all();
+        asked = true;
+    }
     if (toggle(tr("Elementtore immer offen", "Elemental gates always open"), tr("Jeder Skylander kann jedes Elementtor \xC3\xB6""ffnen, egal welches Element er hat.",
                   "Any Skylander can open any elemental gate, whatever its element."), gate_cheat::enabled())) {
         const bool v = !gate_cheat::enabled();

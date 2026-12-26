@@ -136,7 +136,7 @@ uint64_t make_session() {
 }
 
 std::mutex g_m;  // the following
-swap_state::Info g_info[swap_state::kSlots + 1];
+swap_state::Info g_info[swap_state::kAuto + 1];
 std::string g_message;
 Clock::time_point g_message_time;
 std::shared_ptr<Image> g_ready;  // read and verified, waits for the frame boundary
@@ -145,6 +145,8 @@ std::atomic<bool> g_enabled{false}, g_busy{false};
 std::atomic<int> g_save{0};
 int g_attempts = 0;  // main guest thread
 std::string g_why;     // main guest thread: why the last attempt failed
+std::atomic<int> g_auto_minutes{0};     // 0: no automatic saves
+std::atomic<int64_t> g_played_ms{0};    // in levels and in the town, since the last state was saved or loaded
 std::atomic<bool> g_skip_films{false}, g_in_level{false};
 bool is_menu(const std::string& zone) { return zone.rfind("ui/", 0) == 0; }
 std::atomic<int64_t> g_title_a{0};  // ms: when to press A on the title screen; 0: not
@@ -157,9 +159,11 @@ void say(const std::string& s, bool log = true) {
     g_message = s;
     g_message_time = Clock::now();
 }
-std::string slot_name(int slot) { return lang::tr("Platz ", "Slot ") + std::to_string(slot); }
-void finish(const std::string& s) {
-    say(s);
+std::string slot_name(int slot) { return slot == swap_state::kAuto ? lang::tr("Automatisch", "Automatic") : lang::tr("Platz ", "Slot ") + std::to_string(slot); }
+std::atomic<bool> g_auto_run{false};  // the save being made was not asked for: only its success is shown
+void finish(const std::string& s, bool good = false) {
+    if (g_auto_run.exchange(false) && !good) LOG("[state] %s", s.c_str());
+    else say(s);
     g_attempts = 0;
     g_busy = false;
 }
@@ -402,7 +406,7 @@ swap_state::Info describe(const Header& h, uint64_t bytes) {
 
 // states of an earlier run: only their header stays (for the menu), the rest is some hundred MB of no use
 void scan_old() {
-    for (int s = 1; s <= swap_state::kSlots; s++) {
+    for (int s = 1; s <= swap_state::kAuto; s++) {
         std::error_code ec;
         fs::remove(slot_path(s) + ".tmp", ec);
         FILE* f = fopen(slot_path(s).c_str(), "rb");
@@ -531,7 +535,8 @@ void do_save(Cpu* c, int slot) {
             g_info[im->slot] = describe(im->h, im->bytes());
         }
         LOG("[state] slot %d: file %s in %.0f ms", im->slot, ok ? "written" : "NOT written", ms_since(t));
-        finish(ok ? slot_name(im->slot) + lang::tr(" gespeichert", " saved") : slot_name(im->slot) + lang::tr(": nicht gespeichert, ", ": not saved, ") + why);
+        finish(ok ? slot_name(im->slot) + lang::tr(" gespeichert", " saved") : slot_name(im->slot) + lang::tr(": nicht gespeichert, ", ": not saved, ") + why, ok);
+        if (ok) g_played_ms = 0;
     }).detach();
 }
 
@@ -653,6 +658,7 @@ void do_load(Cpu* c, const std::shared_ptr<Image>& im) {
     traveled = false;
     g_skip_films = false;
     if (ok) {
+        g_played_ms = 0;
         LOG("[state] slot %d loaded, game stopped for %.0f ms, attempt %d", im->slot, g_frozen_ms, g_attempts + 1);
     } else {
         LOG("[state] slot %d not loaded: %s", im->slot, why.c_str());
@@ -716,13 +722,36 @@ void run_tests() {
 }
 
 std::atomic<bool> g_main_menu{false};
+bool g_playing = false;  // main guest thread: in a level or in the town
+
+// The automatic state: only time that is really played counts, and it waits for the end of a film or a dialogue.
+void auto_save() {
+    static const int test = getenv("WWHD_AUTO_STATE_SECONDS") ? atoi(getenv("WWHD_AUTO_STATE_SECONDS")) : 0;
+    static Clock::time_point last{};
+    const Clock::time_point now = Clock::now();
+    const double ms = std::min(std::chrono::duration<double, std::milli>(now - last).count(), 200.0);
+    last = now;
+    const int64_t every = test ? test * 1000ll : g_auto_minutes.load(std::memory_order_relaxed) * 60000ll;
+    if (!every || !g_playing || g_busy) return;
+    static double part = 0;
+    part += ms;
+    g_played_ms += (int64_t)part;
+    part -= (int64_t)part;
+    if (g_played_ms < every || dialog_skip::active()) return;
+    g_played_ms = every - std::min<int64_t>(every, 60000);  // if it does not work now, again in a minute
+    if (g_busy.exchange(true)) return;
+    g_auto_run = true;
+    g_save = swap_state::kAuto;
+}
+
 std::atomic<Clock::rep> g_frame_at{0};  // the last call; none come while a film plays
 void frame(Cpu* c) {
     static int n = 0;
     g_frame_at = Clock::now().time_since_epoch().count();
-    if (n++ % 20 == 0) { const Zone z = zone(c); g_main_menu = z.loaded && z.name.rfind("ui/mainmenu", 0) == 0; }
+    if (n++ % 20 == 0) { const Zone z = zone(c); g_main_menu = z.loaded && z.name.rfind("ui/mainmenu", 0) == 0; g_playing = z.loaded && !is_menu(z.name); }
     run_tests();
     probe(c);
+    auto_save();
     if (const int slot = g_save.load()) {
         do_save(c, slot);
     } else if (g_busy) {
@@ -739,6 +768,8 @@ void frame(Cpu* c) {
 
 namespace swap_state {
 bool supported() { return g_enabled; }
+int auto_minutes() { return g_auto_minutes; }
+void set_auto_minutes(int m) { g_auto_minutes = std::clamp(m, 0, 60); }
 bool busy() { return g_busy; }
 uint32_t buttons() {
     // DANGER: in the menus X means "delete" on the choice of the save slot, and A confirms it. X is pressed only while
@@ -761,11 +792,11 @@ int resume_slot() {
     if (Clock::now().time_since_epoch() - Clock::duration(g_frame_at.load()) > std::chrono::milliseconds(500)) return 0;
     std::lock_guard<std::mutex> lk(g_m);
     int best = 0;
-    for (int i = 1; i <= kSlots; i++) if (g_info[i].usable && (!best || g_info[i].time > g_info[best].time)) best = i;
+    for (int i = 1; i <= kAuto; i++) if (g_info[i].usable && (!best || g_info[i].time > g_info[best].time)) best = i;
     return best;
 }
 Info info(int slot) {
-    if (slot < 1 || slot > kSlots) return {};
+    if (slot < 1 || slot > kAuto) return {};
     std::lock_guard<std::mutex> lk(g_m);
     return g_info[slot];
 }
@@ -774,11 +805,11 @@ std::string message() {
     return g_message.empty() || Clock::now() - g_message_time > std::chrono::seconds(6) ? "" : g_message;
 }
 void save(int slot) {
-    if (!g_enabled || slot < 1 || slot > kSlots || g_busy.exchange(true)) return;
+    if (!g_enabled || slot < 1 || slot > kAuto || g_busy.exchange(true)) return;
     g_save = slot;
 }
 void load(int slot) {
-    if (!g_enabled || slot < 1 || slot > kSlots || g_busy.exchange(true)) return;
+    if (!g_enabled || slot < 1 || slot > kAuto || g_busy.exchange(true)) return;
     std::thread([slot] {
         std::string why;
         std::shared_ptr<Image> im;

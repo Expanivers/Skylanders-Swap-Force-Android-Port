@@ -11,6 +11,7 @@
 #include "figure_edit.h"
 #include "dialog_skip.h"
 #include "gate_cheat.h"
+#include "life_cheat.h"
 #include "progress_cheat.h"
 #include "swap_state.h"
 #include "zone_cheat.h"
@@ -115,6 +116,7 @@ void frame(Cpu* c) {
     gate_cheat_frame(c);
     dialog_skip_frame(c);
     zone_cheat_frame(c);
+    life_cheat_frame(c);
     progress_cheat_frame(c);
     if (g_to_town.exchange(false) && swap_slot_loaded()) {
         const Cpu saved = *c;

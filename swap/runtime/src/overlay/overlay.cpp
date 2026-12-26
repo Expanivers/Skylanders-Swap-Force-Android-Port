@@ -30,6 +30,7 @@
 #include "figures.h"
 #include "../hle/figure_edit.h"
 #include "../hle/gate_cheat.h"
+#include "../hle/life_cheat.h"
 #include "../hle/swap_state.h"
 #include "../hle/dialog_skip.h"
 #include "../hle/zone_cheat.h"
@@ -1905,6 +1906,8 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         if (!getenv("WWHD_CHEAT_GATES") && hostui::get("cheatGates", v)) gate_cheat::set_enabled(v == "1");
         lang::load();
         if (!getenv("WWHD_CHEAT_ZONES") && hostui::get("cheatZones", v)) zone_cheat::set_enabled(v == "1");
+        if (!getenv("WWHD_CHEAT_LIFE") && hostui::get("cheatLife", v)) life_cheat::set_invincible(v == "1");
+        if (hostui::get("autoState", v)) swap_state::set_auto_minutes(atoi(v.c_str()));
         if (!getenv("WWHD_QUICK_START") && hostui::get("quickStart", v)) quick_start::set_enabled(v == "1");
         if (!getenv("WWHD_AUTO_SKIP") && hostui::get("autoSkip", v)) dialog_skip::set_auto_skip(v == "1");
         if (hostui::get("touchOpacity", v)) touch_pad::set_opacity((float)atof(v.c_str()));
