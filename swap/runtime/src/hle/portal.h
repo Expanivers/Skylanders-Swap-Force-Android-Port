@@ -38,6 +38,7 @@ std::vector<Placed> placed();
 // keep: key() of figures that stay all the same (the other player's).
 void place(const std::vector<const Figure*>& figures, bool replace, const std::vector<uint32_t>& keep = {});
 void remove(int slot);
+std::string file_of(const Figure& f);  // its tag image in the save folder
 
 void ss_save(ss::Writer& w);  // save states (swap_state.cpp)
 void ss_load(ss::Reader& r);

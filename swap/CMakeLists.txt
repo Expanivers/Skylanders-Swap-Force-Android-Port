@@ -530,9 +530,9 @@ if(ANDROID AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")  # custom Adreno dri
   # libadrenotools and its pinned linkernsbypass submodule are BSD-2-Clause.
   # The loader uses gipa directly; no volk dependency.
   FetchContent_Declare(wwhd_adrenotools
-    GIT_REPOSITORY https://github.com/bylaws/libadrenotools.git
-    GIT_TAG 8fae8ce254dfc1344527e05301e43f37dea2df80
-    GIT_SUBMODULES lib/linkernsbypass)
+    # https://github.com/bylaws/libadrenotools 8fae8ce254dfc1344527e05301e43f37dea2df80 with lib/linkernsbypass
+    URL "${CMAKE_SOURCE_DIR}/third_party_src/adrenotools.tar.gz"
+    URL_HASH SHA256=f36e9ecb5968444e58dc32b590c3376e3e71d475fc197537e60bf2b36d0f50de)
   function(wwhd_add_adrenotools)
     set(BUILD_SHARED_LIBS OFF)
     FetchContent_MakeAvailable(wwhd_adrenotools)

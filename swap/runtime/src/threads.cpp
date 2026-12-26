@@ -9,6 +9,7 @@
 #endif
 #include "platform/host.h"
 #include "platform/sleep.h"
+#include <set>
 #include "audio_out.h"
 #ifdef __APPLE__
 #include <pthread/qos.h>
@@ -117,6 +118,8 @@ struct HostThread {
     uintptr_t host_top = 0;    // frame of thread_main: the guest's host stack ends there
     // loading a save state: park at this function entry (thread saved there, see try_entry_park)
     bool has_target = false;
+    // the same wait under another address: a save state was loaded whose object lies elsewhere (swap_rebind)
+    uint32_t moved_from = 0, moved_to = 0;
     uint32_t tgt_fn = 0, tgt_r1 = 0, tgt_lr = 0;
 };
 enum WaitState { kRunning = 0, kParked = 1, kRequester = 2 };
@@ -222,7 +225,8 @@ retry:
     bool warned = false;
     while (k.owner || best_ready(k) != t) {
         if (!multi) {
-            k.cv.wait_for(lk, std::chrono::seconds(2));
+            // short: a priority that changes meanwhile can leave everybody asleep although the core is free
+            k.cv.wait_for(lk, std::chrono::milliseconds(4));
         } else {
             k.cv.wait_for(lk, std::chrono::milliseconds(1));
             if ((k.owner || best_ready(k) != t) && other_core_idle(t, core)) {
@@ -471,11 +475,12 @@ template <class Pred>
 static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable& cv, Pred pred, uint8_t kind, uint32_t obj,
                       const std::chrono::steady_clock::time_point* deadline = nullptr) {
     HostThread* t = t_self;
+    if (t) t->moved_to = 0;
     while (!pred()) {
         if (deadline && std::chrono::steady_clock::now() >= *deadline) return false;
         if (t) {
             t->wait_kind = kind;
-            t->wait_obj = obj;
+            t->wait_obj = t->moved_to && t->moved_from == obj ? t->moved_to : obj;
             t->wst.store(kParked);
         }
         lk.unlock();
@@ -1536,7 +1541,8 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
 }
 
 // can the threads of this snapshot be put back into the current process? (all threads parked)
-bool threads_ss_check(ss::Reader r, std::string& why) {
+static void swap_rebind(const std::vector<ThreadRec>& recs);  // below, with threads_ss_check
+[[maybe_unused]] static bool threads_ss_check_by_address(ss::Reader r, std::string& why) {
     uint32_t n = r.u32();
     std::vector<ThreadRec> recs(n);
     for (auto& t : recs) r.bytes(&t, sizeof t);
@@ -1598,6 +1604,7 @@ void threads_ss_load(ss::Reader& r) {
     std::vector<ThreadRec> recs(n);
     for (auto& t : recs) r.bytes(&t, sizeof t);
     uint16_t next_id = (uint16_t)r.u32();
+    swap_rebind(recs);
     {
         std::lock_guard<std::mutex> lk(g_threads_mutex);
         g_next_id = std::max(g_next_id, next_id);
@@ -1829,8 +1836,9 @@ HLE(coreinit, OSInitSemaphoreEx) { sem_init(arg(c, 0), (int)arg(c, 1)); }
 HLE(coreinit, OSWaitSemaphore) {  // -> the count before
     HSem* s = g_sems.get(arg(c, 0));
     std::unique_lock<std::mutex> lk(s->m);
+    // the address from the register: a loaded save state may have another one
+    park_wait(lk, s->cv, [&] { return sem_count(arg(c, 0)) > 0; }, W_EVENT, arg(c, 0));
     const uint32_t a = arg(c, 0);
-    park_wait(lk, s->cv, [&] { return sem_count(a) > 0; }, W_EVENT, a);
     const int n = sem_count(a);
     st32(a + 0xC, (uint32_t)(n - 1));
     ret(c, (uint32_t)n);
@@ -2009,7 +2017,188 @@ HLE(coreinit, OSSetThreadPriority) {
     if (!ht || prio > 31) { ret(c, 0); return; }
     st32(t + osthread::kEffPrio, prio);
     st32(t + osthread::kBasePrio, prio);
-    ht->prio = (int)prio;
+    CoreSched& k = g_sched[ht->core];
+    { std::lock_guard<std::mutex> lk(k.m); ht->prio = (int)prio; }
     g_core_preempt[ht->core] = 1;  // the running thread looks at the queue again
+    k.cv.notify_all();             // and so do the waiting ones: another may be the next now
     ret(c, 1);
+}
+
+// A loop that waits for another thread (PPC_SPIN) enters no function, where a thread normally gives its core away:
+// the one it waits for may need this very core. Not a place where a save state can park the thread.
+extern "C" void ppc_spin_preempt(Cpu* c) {
+    HostThread* t = (HostThread*)c->thread;
+    if (!t || !t->holds_core || t->irq_off) return;
+    {
+        CoreSched& k = g_sched[t->held_core];
+        std::lock_guard<std::mutex> lk(k.m);
+        if (!g_entry_parks.load(std::memory_order_relaxed)) g_core_preempt[t->held_core] = 0;
+        if (!should_yield(k, t)) return;
+    }
+    core_release(t);
+    core_acquire(t);
+}
+
+// Is the portal's thread between two of its rounds? Looked at without stopping the game: most moments are not, and
+// every attempt to load stops the sound as well.
+bool swap_portal_rests() {
+    std::lock_guard<std::mutex> lk(g_threads_mutex);
+    for (auto& [g, t] : g_threads)
+        if (!t->service && t->started && !t->exited && t->wait_kind == W_SLEEP && t->cpu.lr == 0x02497654) return t->wst.load() == kParked;
+    return true;  // there is none, or it does something else: the check finds out
+}
+
+// ---- save states: which running thread takes the place of which saved one
+// After a restart, or on another way to the same level, the game's threads and what they wait for lie at other heap
+// addresses. The whole guest memory is replaced by a load, so the addresses do not matter; what cannot be replaced is
+// the host's call stack. A thread fits if it waits in the same function, reached over the same calls. It then gets the
+// saved thread's address, and the object it sleeps on moves to the saved address as well.
+static std::vector<std::pair<uint32_t, HostThread*>> g_rebind;  // saved OSThread -> running thread, for the living
+static std::map<uint32_t, uint32_t> g_rebind_obj[2];            // waited on: address here -> address in the save
+
+// 0: another place, 1: the same calls, 2: at the same addresses too
+static int same_calls(const HostThread* t, const ThreadRec& s) {
+    if (t->entry != s.entry || t->wst.load() != s.wst || t->cpu.lr != s.cpu.lr) return 0;
+    if (s.wst == kParked && t->wait_kind != s.wait_kind) return 0;
+    uint32_t a = t->cpu.r[1], b = s.cpu.r[1];
+    const bool same = a == b;
+    // where the thread's first function began (init_cpu): above it lies whatever was in the memory before
+    const uint32_t ta = (ld32(t->guest + osthread::kStackBase) - 0x20) & ~0xFu, tb = (ss::snap_ld32(s.guest + osthread::kStackBase) - 0x20) & ~0xFu;
+    for (int i = 0; i < 512; i++) {
+        const uint32_t na = ld32(a), nb = ss::snap_ld32(b);
+        const bool ea = a >= ta || na <= a || na > ta, eb = b >= tb || nb <= b || nb > tb;
+        if (ea || eb) return ea != eb ? 0 : same ? 2 : 1;
+        if (na != ta && ld32(na + 4) != ss::snap_ld32(nb + 4)) return 0;
+        a = na;
+        b = nb;
+    }
+    return 0;
+}
+
+bool threads_ss_check(ss::Reader r, std::string& why) {
+    std::vector<ThreadRec> recs(r.u32());
+    for (auto& t : recs) r.bytes(&t, sizeof t);
+    if (!r.ok) { why = "corrupt thread section"; return false; }
+    std::lock_guard<std::mutex> lk(g_threads_mutex);
+    g_rebind.clear();
+    for (auto& m : g_rebind_obj) m.clear();
+    std::vector<const ThreadRec*> open;
+    std::set<HostThread*> used;
+    for (auto& s : recs) {  // first those at the same address
+        if (!s.started || s.exited) continue;  // ended threads need no counterpart
+        auto it = g_threads.find(s.guest);
+        HostThread* t = it == g_threads.end() ? nullptr : it->second;
+        if (t && t->started && !t->exited && !t->service && same_calls(t, s)) {
+            g_rebind.push_back({s.guest, t});
+            used.insert(t);
+        } else open.push_back(&s);
+    }
+    std::vector<std::pair<uint32_t, HostThread*>> rest;
+    for (auto& [g, t] : g_threads)
+        if (!t->service && t->started && !t->exited && !used.count(t)) rest.push_back({g, t});
+    std::sort(rest.begin(), rest.end());
+    char buf[240];
+    for (const ThreadRec* s : open) {
+        auto it = std::find_if(rest.begin(), rest.end(), [&](auto& p) {
+            // sleeping at a function entry (try_entry_park) and joining hold on to addresses
+            return s->wait_kind != W_ENTRY && s->wait_kind != W_JOIN && s->wst == kParked && same_calls(p.second, *s);
+        });
+        if (it == rest.end()) {
+            auto own = g_threads.find(s->guest);
+            HostThread* t = own == g_threads.end() || !own->second->started || own->second->exited ? nullptr : own->second;
+            if (t) snprintf(buf, sizeof buf, "thread %s waits on %u:%08X lr %08X in the save, %u:%08X lr %08X now", threads::thread_name(t).c_str(),
+                            s->wait_kind, s->wait_obj, s->cpu.lr, t->wait_kind, t->wait_obj, t->cpu.lr);
+            else snprintf(buf, sizeof buf, "thread %08X (entry %08X, wait %u, lr %08X in the save) does not exist yet", s->guest, s->entry, s->wait_kind, s->cpu.lr);
+            why = buf;
+            if (!t)
+                for (auto& [g, o] : rest)
+                    if (o->entry == s->entry) {
+                        snprintf(buf, sizeof buf, "; here %08X: wait %u, lr %08X", g, o->wait_kind, o->cpu.lr);
+                        why += buf;
+                    }
+            return false;
+        }
+        g_rebind.push_back({s->guest, it->second});
+        rest.erase(it);
+    }
+    if (!rest.empty()) {
+        why = "thread " + threads::thread_name(rest[0].second) + " was created after the save and is running";
+        return false;
+    }
+    // every object here becomes exactly one object of the save
+    std::unordered_map<uint32_t, const ThreadRec*> by;
+    for (auto& s : recs) by[s.guest] = &s;
+    std::map<uint32_t, uint32_t> back[2];
+    for (auto& [g, t] : g_rebind) {
+        const ThreadRec& s = *by[g];
+        if (s.wst != kParked || s.wait_kind == W_SLEEP || s.wait_kind == W_SERVICE) continue;
+        const int k = s.wait_kind == W_ENTRY || s.wait_kind == W_JOIN ? -1 : 0;
+        if (k < 0) {
+            if (s.wait_obj == t->wait_obj) continue;
+            why = "thread " + threads::thread_name(t) + " waits for something else";
+            return false;
+        }
+        const auto a = g_rebind_obj[0].emplace(t->wait_obj, s.wait_obj), b = back[0].emplace(s.wait_obj, t->wait_obj);
+        if (a.first->second != s.wait_obj || b.first->second != t->wait_obj) {
+            why = "thread " + threads::thread_name(t) + " shares what it waits on with others";
+            return false;
+        }
+    }
+    return true;
+}
+
+// the sleepers of a moved object keep holding it, so the object itself changes its place in the table
+template <class T> static void move_objects(ObjTable<T>& table, const std::map<uint32_t, uint32_t>& to) {
+    std::lock_guard<std::mutex> lk(table.m);
+    std::map<uint32_t, T*> old;
+    std::set<uint32_t> targets;
+    for (auto& [h, s] : to) {
+        targets.insert(s);
+        for (uint32_t a : {h, s}) { auto it = table.map.find(a); old[a] = it == table.map.end() ? nullptr : it->second; }
+    }
+    std::vector<T*> homeless;
+    for (auto& [h, s] : to) if (!to.count(s)) homeless.push_back(old[s]);
+    for (auto& [h, s] : to) table.map[s] = old[h];
+    for (auto& [h, s] : to)
+        if (!targets.count(h)) { table.map[h] = homeless.back(); homeless.pop_back(); }
+    for (auto& [a, p] : old) if (!table.map[a]) table.map.erase(a);
+}
+
+static void swap_rebind(const std::vector<ThreadRec>& recs) {  // threads_ss_check has said yes, nothing ran since
+    std::lock_guard<std::mutex> lk(g_threads_mutex);
+    std::unordered_map<uint32_t, const ThreadRec*> by;
+    for (auto& s : recs) by[s.guest] = &s;
+    std::unordered_map<uint32_t, HostThread*> now;
+    for (auto& [g, t] : g_threads) if (t->service) now[g] = t;
+    int moved = 0;
+    for (auto& [g, t] : g_rebind) {
+        const ThreadRec& s = *by[g];
+        moved += t->guest != g || (s.wst == kParked && t->wait_obj != s.wait_obj);
+        now[g] = t;
+        t->guest = g;
+        t->argc = s.argc;
+        t->argv = s.argv;
+        if (s.wst == kParked && t->wait_obj != s.wait_obj) {
+            if (!t->moved_to) t->moved_from = t->wait_obj;
+            t->moved_to = t->wait_obj = s.wait_obj;
+        }
+        if (t->free_run && s.wait_kind == W_EVENT) g_mixer_sem = s.wait_obj;
+    }
+    for (auto& s : recs) {
+        if (s.started && !s.exited) continue;
+        auto it = g_threads.find(s.guest);  // one that lives has moved away or is matched already
+        HostThread* t = it != g_threads.end() && it->second->started == (bool)s.started && it->second->exited == (bool)s.exited ? it->second : new HostThread();
+        t->guest = s.guest;
+        t->started = s.started;
+        t->exited = s.exited;
+        now[s.guest] = t;
+    }
+    g_threads.swap(now);  // ended threads that the state does not know are forgotten
+    move_objects(g_mutexes, g_rebind_obj[0]);
+    move_objects(g_events, g_rebind_obj[0]);
+    move_objects(g_queues, g_rebind_obj[0]);
+    move_objects(g_sleepq, g_rebind_obj[0]);
+    move_objects(g_sems, g_rebind_obj[0]);
+    move_objects(g_conds, g_rebind_obj[0]);
+    LOG("[state] %d of %d threads moved to other addresses", moved, (int)g_rebind.size());
 }

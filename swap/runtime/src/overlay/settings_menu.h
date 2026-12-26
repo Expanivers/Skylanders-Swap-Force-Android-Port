@@ -367,6 +367,10 @@ void page_system() {
     }
 #endif
 #ifdef __ANDROID__
+    if (press(tr("Sicherung", "Backup"), tr("Spielstand und Figuren exportieren oder importieren, auch aus Cemu.",
+                                            "Export or import saved games and figures, also from Cemu."), tr("\xC3\x96""ffnen", "Open"))) {
+        ::swap_open_transfer();
+    }
     static bool again = false;
     if (press(tr("Einrichtung", "Setup"), again ? tr("Startet, sobald du das Spiel das n\xC3\xA4""chste Mal \xC3\xB6""ffnest.", "Starts the next time you open the game.")
                                               : tr("Die Einrichtung vom ersten Start noch einmal durchgehen.", "Go through the setup of the first start again."), tr("Wiederholen", "Repeat"))) {

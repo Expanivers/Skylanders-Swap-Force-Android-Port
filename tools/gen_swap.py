@@ -43,6 +43,36 @@ def patch_code(out):
     assert not left, left
 
 
+def spin_loops(out):
+    """Loops that only read, without calls and counters, may wait for another thread: they must be able to give their
+    core away (PPC_SPIN in ppc.h), or the game stands still. Safe to run again."""
+    import glob
+    import re
+    n = 0
+    for q in sorted(glob.glob(os.path.join(out, "code_*.c"))):
+        lines, labels, changed = open(q).read().split("\n"), {}, False
+        for i, l in enumerate(lines):
+            m = re.match(r"(L_[0-9A-F]{8}): ;", l)
+            if m:
+                labels[m[1]] = i
+                continue
+            if l.startswith("void f_"):
+                labels = {}
+            m = re.search(r"PPC_LOOP\(\); goto (L_[0-9A-F]{8});", l)
+            j = labels.get(m[1]) if m else None
+            if j is None or i - j >= 30:
+                continue
+            body = "\n".join(lines[j:i + 1])
+            if "ctr--" in body or re.search(r"\bst(32|16|8|64|f32|f64)\(|psq_store|c->lr =|ppc_dispatch", body) or not re.search(r"\bld|lwarx", body):
+                continue
+            lines[i] = l.replace("PPC_LOOP(); goto", "PPC_SPIN(c); goto")
+            changed = True
+            n += 1
+        if changed:
+            open(q, "w").write("\n".join(lines))
+    print("waiting loops: %d" % n)
+
+
 def dedupe(path):
     """Each library has nameless import slots that share one symbol: define it once."""
     seen, keep = set(), []
@@ -72,6 +102,7 @@ def main(rpx, out):
     print("bctr without table: %d, e.g. %s" % (len(unknown), " ".join("%08X" % a for a in unknown[:8])))
     r.run(out, 30000)
     patch_code(out)
+    spin_loops(out)
     # The runtime still contains Wind Waker's hooks (never called here). Their references to that
     # game's functions are satisfied by stubs that halt, so everything links.
     import glob

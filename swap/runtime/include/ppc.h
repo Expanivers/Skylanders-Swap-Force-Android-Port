@@ -87,6 +87,9 @@ void ppc_mod_run(Cpu* c);
    `b .`). The barrier only forces guest memory to be read again on the next iteration; the register
    file stays in host registers (it is __restrict and not an operand). */
 #define PPC_LOOP() __asm__ __volatile__("" ::: "memory")
+/* SWAP Force: the same in loops that only read (gen_swap.py, spin_loops): they wait for another thread */
+void ppc_spin_preempt(Cpu* c);
+#define PPC_SPIN(c) do { PPC_LOOP(); if (__builtin_expect(g_core_preempt[(c)->core], 0)) ppc_spin_preempt(c); } while (0)
 
 /* ---- memory ---- */
 static inline uint8_t* ppc_ptr(uint32_t ea) { return PPC_MEM_BASE + ea; }

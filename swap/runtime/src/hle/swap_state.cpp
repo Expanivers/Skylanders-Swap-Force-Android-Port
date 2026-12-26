@@ -54,6 +54,7 @@ bool threads_ss_check(ss::Reader r, std::string& why);
 void threads_ss_load(ss::Reader& r);
 void threads_ss_targets(ss::Reader r);
 bool swap_go_to_level(Cpu* c, const std::string& map);  // swap_levels.cpp
+bool swap_portal_rests();  // threads.cpp
 bool swap_threads_idle(std::string& why, bool drained);  // threads.cpp, our additions
 void swap_threads_save(ss::Writer& w);
 void swap_threads_load(ss::Reader& r);
@@ -635,11 +636,12 @@ void do_load(Cpu* c, const std::shared_ptr<Image>& im) {
     else
         for (int i = 0; i < 40 && !ok && !final && ms_since(began) < 120; i++) {
             std::this_thread::sleep_for(std::chrono::milliseconds(3));
+            for (int k = 0; k < 20 && !swap_portal_rests(); k++) std::this_thread::sleep_for(std::chrono::microseconds(500));
             why.clear();
             ok = try_load(*im, why, final);
             if (ok) break;
             const size_t at = why.find('@');
-            reasons[why.substr(0, 110) + (at != std::string::npos && why.find("waits on") != std::string::npos ? why.substr(why.find("waits on")) : "")]++;
+            reasons[why.substr(0, 200) + (at != std::string::npos && why.find("waits on") != std::string::npos ? why.substr(why.find("waits on")) : "")]++;
             if (i > 8 && why.find(" now") != std::string::npos && why.find("waits on") != std::string::npos) break;  // the other of two pictures
         }
     if (ok || final || g_attempts % 60 == 59) {

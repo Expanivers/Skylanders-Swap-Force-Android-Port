@@ -614,6 +614,7 @@ const std::vector<Figure>& catalog() {
 static std::string tag_path(const Figure& f) {
     return folder() + "/" + f.name + (f.kind == kTop ? " (Top)" : f.kind == kBottom ? " (Bottom)" : "") + ".sky";
 }
+std::string file_of(const Figure& f) { return tag_path(f); }
 static uint16_t tag_id(const Slot& s) { return (uint16_t)(s.tag[0x10] | s.tag[0x11] << 8); }
 static uint16_t tag_variant(const Slot& s) { return (uint16_t)(s.tag[0x1C] | s.tag[0x1D] << 8); }
 

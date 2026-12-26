@@ -43,7 +43,7 @@ else()
     cmake_policy(SET CMP0135 NEW)
   endif()
   FetchContent_Declare(zstd
-    URL https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+    URL "${CMAKE_SOURCE_DIR}/third_party_src/zstd.tar.gz"  # https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
     URL_HASH SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
     SOURCE_SUBDIR lib)  # no CMakeLists.txt there: only downloaded and unpacked, the library is defined below
   FetchContent_MakeAvailable(zstd)

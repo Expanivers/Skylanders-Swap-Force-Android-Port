@@ -8,6 +8,16 @@ if(POLICY CMP0135)
 endif()
 
 if(WWHD_HAS_VULKAN)
+  # No Vulkan SDK needed: Khronos' headers are in third_party_src/vulkan, and the import library of the driver's
+  # vulkan-1.dll is made from the list of its functions.
+  if(WIN32 AND NOT Vulkan_LIBRARY AND NOT DEFINED ENV{VULKAN_SDK})
+    set(Vulkan_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/third_party_src/vulkan/include" CACHE PATH "")
+    get_filename_component(WWHD_LLVM_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    find_program(WWHD_LLVM_LIB NAMES llvm-lib lib HINTS "${WWHD_LLVM_BIN}" REQUIRED)
+    execute_process(COMMAND "${WWHD_LLVM_LIB}" "/def:${CMAKE_SOURCE_DIR}/third_party_src/vulkan/vulkan-1.def" /machine:x64
+                            "/out:${CMAKE_BINARY_DIR}/vulkan-1.lib" OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
+    set(Vulkan_LIBRARY "${CMAKE_BINARY_DIR}/vulkan-1.lib" CACHE FILEPATH "" FORCE)
+  endif()
   find_package(Vulkan 1.3 REQUIRED)
   if(NOT WWHD_BUNDLED_DEPS)
     find_package(glslang CONFIG QUIET)
@@ -17,7 +27,7 @@ if(WWHD_HAS_VULKAN)
     set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
     set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(glslang
-      URL https://github.com/KhronosGroup/glslang/archive/refs/tags/16.0.0.tar.gz
+      URL "${CMAKE_SOURCE_DIR}/third_party_src/glslang.tar.gz"  # https://github.com/KhronosGroup/glslang/archive/refs/tags/16.0.0.tar.gz
       URL_HASH SHA256=172385478520335147d3b03a1587424af0935398184095f24beab128a254ecc7)
     FetchContent_MakeAvailable(glslang)
     # The runtime includes <glslang/SPIRV/GlslangToSpv.h> (the installed layout); in glslang's source
@@ -42,7 +52,7 @@ if(WWHD_SDL_HOST)
       set(SDL_STATIC OFF CACHE BOOL "" FORCE)
     endif()
     FetchContent_Declare(SDL3
-      URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz
+      URL "${CMAKE_SOURCE_DIR}/third_party_src/sdl3.tar.gz"  # https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz
       URL_HASH SHA256=9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3)
     FetchContent_MakeAvailable(SDL3)
   endif()
@@ -55,7 +65,7 @@ endif()
 if(NOT TARGET ZLIB::ZLIB)
   set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(zlib
-    URL https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz
+    URL "${CMAKE_SOURCE_DIR}/third_party_src/zlib.tar.gz"  # https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz
     URL_HASH SHA256=17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c)
   FetchContent_MakeAvailable(zlib)
   add_library(ZLIB::ZLIB ALIAS zlibstatic)
@@ -72,7 +82,7 @@ if(WWHD_SDL_HOST)
     set(LZ4_BUILD_LEGACY_LZ4C OFF CACHE BOOL "" FORCE)
     set(LZ4_BUNDLED_MODE ON)
     FetchContent_Declare(lz4
-      URL https://github.com/lz4/lz4/archive/refs/tags/v1.10.0.tar.gz
+      URL "${CMAKE_SOURCE_DIR}/third_party_src/lz4.tar.gz"  # https://github.com/lz4/lz4/archive/refs/tags/v1.10.0.tar.gz
       URL_HASH SHA256=537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b
       SOURCE_SUBDIR build/cmake)
     FetchContent_MakeAvailable(lz4)

@@ -123,6 +123,10 @@ public class WwhdActivity extends SDLActivity {
         }, "gpu-driver-install").start();
     }
 
+    public void openTransfer() {  // the menu, System > Sicherung (swap_options.cpp)
+        runOnUiThread(() -> startActivity(new Intent(this, TransferActivity.class)));
+    }
+
     private void endApp() {
         finishAndRemoveTask();
         System.exit(0);

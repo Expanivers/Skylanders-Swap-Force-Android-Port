@@ -1,6 +1,9 @@
 // The language of this port's own menus and messages. Any thread. Texts are chosen each time they are drawn:
 // never keep the result of tr() for longer than that.
 #pragma once
+#ifdef __ANDROID__
+void swap_open_transfer();  // swap_options.cpp
+#endif
 
 namespace lang {
 enum Id { kGerman, kEnglish };

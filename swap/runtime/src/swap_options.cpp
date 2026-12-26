@@ -28,8 +28,25 @@ bool picture_stretched() { return g_stretch.load(std::memory_order_relaxed); }
 void set_picture_stretched(bool v) { g_stretch = v; }
 }  // namespace gfx
 
+void swap_import_pending();  // hle/save_import.cpp
 void swap_options_init() {  // main.cpp, after env.txt was read
+    swap_import_pending();
     g_sixty = env("WWHD_SWAP60", false);
     g_even = env("WWHD_PRESENT_PACING", true);
     g_stretch = env("WWHD_STRETCH", false);
 }
+
+#ifdef __ANDROID__
+#include <SDL3/SDL_system.h>
+#include <jni.h>
+void swap_open_transfer() {  // the app's page for exporting and importing saves (TransferActivity.java)
+    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
+    jobject activity = env ? (jobject)SDL_GetAndroidActivity() : nullptr;
+    if (!activity) return;
+    jclass cls = env->GetObjectClass(activity);
+    if (jmethodID m = env->GetMethodID(cls, "openTransfer", "()V")) env->CallVoidMethod(activity, m);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    env->DeleteLocalRef(cls);
+    env->DeleteLocalRef(activity);
+}
+#endif
