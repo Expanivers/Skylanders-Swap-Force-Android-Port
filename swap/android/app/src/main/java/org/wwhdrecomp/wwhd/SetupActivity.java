@@ -31,7 +31,7 @@ import java.util.function.IntConsumer;
 public class SetupActivity extends Activity {
     private static final int LANGUAGE = 0, FILES = 1, PICTURE = 2, CONTROLS = 3, READY = 4, STEPS = 5;
     private static final int INK = 0xFFFFFFFF, SOFT = 0xFFB2C6E0, BLUE = 0xFF2696C4, GREEN = 0xFF2EA65C, GOLD = 0xFFFFCE54;
-    private static final int CHOOSE_FOLDER = 4973;
+    private static final int CHOOSE_FOLDER = 4973, CHOOSE_WUA = 4976;
 
     private static final String[] GAME_LANGUAGES = { "Deutsch", "English", "Français", "Italiano", "Español",
         "Nederlands", "Dansk", "Suomi", "Norsk", "Svenska" };
@@ -332,14 +332,19 @@ public class SetupActivity extends Activity {
         }
         head(tr("Spieldaten", "Game files"), tr("Die App braucht die Dateien deiner eigenen Wii-U-Kopie (EU, mit Update): die Ordner code, content, meta und update.",
             "The app needs the files of your own Wii U copy (EU, with the update): the folders code, content, meta and update."));
-        LinearLayout card = card(tr("Vom Handy oder USB-Stick", "From the phone or a USB drive"),
-            tr("Wähle den Ordner, in dem code, content, meta und update liegen. Die App kopiert ihn zu sich, das braucht etwa 14 GB.",
-               "Choose the folder that holds code, content, meta and update. The app copies it, which takes about 14 GB."));
+        LinearLayout wua = card(tr("Aus einer .wua-Datei von Cemu", "From a .wua file of Cemu"),
+            tr("Wähle die Datei aus, die App entpackt sie selbst. Sie muss die EU-Version mit Update (v16) enthalten. Braucht zusätzlich etwa 15 GB, danach kannst du die .wua löschen.",
+               "Choose the file and the app unpacks it. It has to hold the EU version with the update (v16). Takes about 15 GB more; you can delete the .wua afterwards."));
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(dp(220), dp(44));
+        wp.topMargin = dp(10);
+        wua.addView(pill(tr(".wua-Datei wählen", "Choose .wua file"), true, BLUE, this::chooseWua), wp);
+        if (copy.problem != null) wua.addView(words(problem(copy.problem), 14, GOLD, false));
+        LinearLayout card = card(tr("Aus einem Ordner", "From a folder"),
+            tr("Vom Handy oder USB-Stick: Wähle den Ordner, in dem code, content, meta und update liegen. Die App kopiert ihn zu sich, das braucht etwa 15 GB.",
+               "On the phone or a USB drive: choose the folder that holds code, content, meta and update. The app copies it, which takes about 15 GB."));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(220), dp(44));
         p.topMargin = dp(10);
         card.addView(pill(tr("Ordner wählen", "Choose folder"), true, BLUE, this::chooseFolder), p);
-        Exception e = copy.problem;
-        if (e != null) card.addView(words(problem(e), 14, GOLD, false));
         StringBuilder names = new StringBuilder();
         boolean stopped = false;
         for (String m : missing) {
@@ -347,13 +352,16 @@ public class SetupActivity extends Activity {
             else names.append(names.length() > 0 ? ", " : "").append(m);
         }
         card(tr("Vom PC", "From a computer"), tr("Oder kopiere die Ordner per USB hierher:\n", "Or copy the folders here over USB:\n") + GameFiles.folder(files)
-            + (stopped ? tr("\n\nDas letzte Kopieren wurde nicht fertig. Wähle den Ordner noch einmal, dann geht es dort weiter.",
-                            "\n\nThe last copy did not finish. Choose the folder again and it goes on from there.")
+            + (stopped ? tr("\n\nDas letzte Kopieren wurde nicht fertig. Wähle Datei oder Ordner noch einmal, dann geht es dort weiter.",
+                            "\n\nThe last copy did not finish. Choose the file or folder again and it goes on from there.")
                        : tr("\n\nEs fehlt noch: ", "\n\nStill missing: ") + names));
     }
     private String problem(Exception e) {
         if (e instanceof GameFiles.NoGame) return tr("In diesem Ordner ist kein SWAP Force. Er muss die Ordner code und content enthalten.",
             "There is no SWAP Force in this folder. It has to hold the folders code and content.");
+        if (e instanceof Wua.OtherGame) return tr("In dieser Datei ist nicht die EU-Version von SWAP Force. Gefunden: ", "This file does not hold the EU version of SWAP Force. Found: ") + e.getMessage();
+        if (e instanceof Wua.NoUpdate) return tr("In dieser Datei fehlt das Update v16. Pack in Cemu Spiel und Update zusammen in eine .wua.",
+            "The update v16 is missing in this file. Let Cemu pack the game and its update into one .wua.");
         if (e instanceof GameFiles.NoSpace) {
             GameFiles.NoSpace s = (GameFiles.NoSpace) e;
             return String.format(Locale.getDefault(), tr("Zu wenig Speicher: %.1f GB nötig, %.1f GB frei.", "Not enough space: %.1f GB needed, %.1f GB free."), s.need / 1e9, s.free / 1e9);
@@ -369,10 +377,19 @@ public class SetupActivity extends Activity {
             redraw();
         }
     }
+    @SuppressWarnings("deprecation")
+    private void chooseWua() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOOSE_WUA);
+        } catch (android.content.ActivityNotFoundException e) {
+            copy.problem = e;
+            redraw();
+        }
+    }
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != CHOOSE_FOLDER || result != RESULT_OK || data == null || data.getData() == null || copy.running) return;
+        if ((request != CHOOSE_FOLDER && request != CHOOSE_WUA) || result != RESULT_OK || data == null || data.getData() == null || copy.running) return;
         final Uri tree = data.getData();
         final android.content.ContentResolver from = getApplicationContext().getContentResolver();
         final File to = files;
@@ -383,10 +400,12 @@ public class SetupActivity extends Activity {
         copy.name = "";
         new Thread(() -> {
             try {
-                GameFiles.copyFrom(from, tree, to, new GameFiles.Progress() {
+                GameFiles.Progress progress = new GameFiles.Progress() {
                     public void at(long done, long total, String name) { copy.total = total; copy.done = done; copy.name = name; }
                     public boolean stopped() { return copy.stop; }
-                });
+                };
+                if (request == CHOOSE_WUA) Wua.extract(from, tree, to, progress);
+                else GameFiles.copyFrom(from, tree, to, progress);
             } catch (Exception e) {
                 Log.w("wwhd", "import", e);
                 copy.problem = e;

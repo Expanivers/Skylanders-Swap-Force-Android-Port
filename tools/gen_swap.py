@@ -26,6 +26,9 @@ CODE_PATCHES = [
     # movies: the game has waited for its own draw thread here and now decodes into the picture buffers again,
     # but our render queue may not have uploaded the old picture yet (torn pictures with wrong colours)
     ("02A83DF4", "c->r[10] = ld32(c->r[30] + 0x0000002Cu); /* 02A83EEC", "{ extern void swap_movie_sync(void); swap_movie_sync(); } c->r[10] = ld32(c->r[30] + 0x0000002Cu); /* 02A83EEC"),
+    # CSkillUpgrade::hasCollectedSoulGem: the shop shows the Soul Gem ability as locked while this save has not found the
+    # gem, even if the figure owns the ability already (figure_edit.cpp)
+    ("0237B24C", "c->r[0] = c->lr; /* 0237B24C", "{ extern int swap_soul_gem_owned(Cpu*); if (swap_soul_gem_owned(c)) { c->r[3] = 1; return; } } c->r[0] = c->lr; /* 0237B24C"),
 ]
 
 

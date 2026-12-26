@@ -34,6 +34,9 @@ public:
     static bool detect(const std::filesystem::path& p);
 
     explicit Reader(const std::filesystem::path& p);  // throws Error
+    // SWAP Force: any other source, e.g. a file descriptor of Android's file chooser. read(offset, to, n): all or false
+    using Source = std::function<bool(uint64_t, uint8_t*, uint64_t)>;
+    Reader(Source read, uint64_t size);
 
     struct Node {
         std::string name;  // UTF-8
@@ -55,6 +58,8 @@ public:
 
 private:
     std::ifstream f_;
+    Source source_;
+    void open();
     uint64_t size_ = 0, data_off_ = 0, data_size_ = 0;
     std::vector<uint64_t> block_off_;  // compressed offset of every block (relative to data_off_)
     std::vector<uint32_t> block_len_;  // compressed length of every block

@@ -62,6 +62,10 @@ bool Reader::detect(const fs::path& p) {
 
 void Reader::raw_read(uint64_t off, uint8_t* dst, uint64_t len) {
     if (off > size_ || len > size_ - off) bad("read beyond the end of the archive");
+    if (source_) {
+        if (!source_(off, dst, len)) bad("the archive is truncated or unreadable");
+        return;
+    }
     f_.clear();
     f_.seekg((std::streamoff)off);
     f_.read((char*)dst, (std::streamsize)len);
@@ -72,6 +76,12 @@ Reader::Reader(const fs::path& p) : f_(p, std::ios::binary) {
     if (!f_) bad("cannot open the archive");
     f_.seekg(0, std::ios::end);
     size_ = (uint64_t)f_.tellg();
+    open();
+}
+
+Reader::Reader(Source read, uint64_t size) : source_(std::move(read)), size_(size) { open(); }
+
+void Reader::open() {
     if (size_ <= FOOTER) bad("not a Cemu Wii U archive (.wua): too small");
     uint8_t ft[FOOTER];
     raw_read(size_ - FOOTER, ft, FOOTER);

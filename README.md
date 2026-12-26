@@ -29,7 +29,8 @@ The scripts expect everything in `C:\SwapPort`.
 4. Needed: Visual Studio 2022 build tools, LLVM, CMake, Ninja, JDK 17, Android SDK 36 with NDK 30.0.16248370
 5. `tools\phone_build.ps1 -NoInstall` builds the APK (Gradle fetches the Android build tools from Google)
 
-On the first start the app asks for the language, the game files, the picture and the controls. Saved games and figures
+On the first start the app asks for the language, the game files (a folder, or a `.wua` of Cemu with the game and its
+update, which it unpacks itself), the picture and the controls. Saved games and figures
 can be exported and imported under System > Backup, also from Cemu.
 
 ## Licence

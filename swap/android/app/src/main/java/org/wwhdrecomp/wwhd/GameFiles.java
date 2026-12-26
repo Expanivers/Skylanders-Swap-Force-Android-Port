@@ -19,7 +19,7 @@ import java.util.Map;
 class GameFiles {
     // one file of each folder the game cannot do without
     private static final String[] NEEDED = { "code/nova-cafe-fin.rpx", "content", "update/content", "meta/meta.xml" };
-    private static final long RESERVE = 1L << 30;  // free space to leave
+    static final long RESERVE = 1L << 30;  // free space to leave
     private static final String PART = ".part";    // a file that is still being copied
 
     static File folder(File files) { return new File(files, "game"); }

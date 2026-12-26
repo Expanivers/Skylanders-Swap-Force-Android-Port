@@ -384,7 +384,7 @@ void queue(Command::Kind kind, int a = 0, int b = 0) {
     g_queue.push_back(std::move(m));
 }
 
-void log_state(const char* when, const State& s, const std::vector<Hat>& hats) {
+void log_state(const char* when, const State& s, const std::vector<Hat>& hats) {  // main guest thread
     if (!s.valid) { LOG("[edit] %s: no character", when); return; }
     LOG("[edit] %s: %s (%u) money %d level %d/%d xp %lld hero points %d", when, s.name.c_str(), s.toy_id, s.money, s.level,
         s.max_level, (long long)s.xp, s.hero_points);
@@ -488,6 +488,9 @@ void step(Cpu* c) {
     }
     if (g_test.step == 0 && test && s.valid) {
         log_state("before", s, hats);
+        for (const GuestPart& g : p.parts)
+            for (const Upgrade& u : g.upgrades)
+                if (u.path == 3) LOG("[edit]   part %u: the shop %s the Soul Gem ability", g.toy_id, call(c, 0x0237B24C, {u.ptr}) & 0xFF ? "offers" : "locks");
         test_queue(g_test.commands);
         g_test.step = 1;
     } else if (g_test.step == 1) {
@@ -534,4 +537,21 @@ void figure_edit_frame(Cpu* c) {
     const uint32_t core = c->core;
     *c = saved;
     c->core = core;
+}
+
+// For the shop: does a player's figure own this Soul Gem ability? (gen_swap.py, CODE_PATCHES; the registers stay)
+extern "C" int swap_soul_gem_owned(Cpu* c) {
+    const uint32_t upgrade = c->r[3];
+    const uint32_t is_owned = get(object(upgrade, 0), 0x84);  // virtual isUpgradeOwned(this, entity)
+    if (!is_owned) return 0;
+    const Cpu saved = *c;
+    bool owned = false;
+    for (uint32_t i = 0; i < 2 && !owned; i++) {
+        const uint32_t actor = guest_call(c, kGetPlayerActor, {0, i});
+        owned = ok(actor) && (guest_call(c, is_owned, {upgrade, actor}) & 0xFF);
+    }
+    const uint32_t core = c->core;
+    *c = saved;
+    c->core = core;
+    return owned;
 }

@@ -92,13 +92,14 @@ try {
         '-DCMAKE_BUILD_TYPE=Release', '-DWWHD_BUNDLED_DEPS=ON', "-DGEN_DIR=$(ConvertTo-CMakePath $GenDir)"
     ) + $flags
     Invoke-Logged 'CMake configure' $cmake $configure $log
-    Invoke-Logged 'build' $cmake @('--build', (ConvertTo-CMakePath $build), '-j', "$Jobs", '--target', 'wwhd') $log
+    Invoke-Logged 'build' $cmake @('--build', (ConvertTo-CMakePath $build), '-j', "$Jobs", '--target', 'wwhd', 'wua') $log
 
     # find everything first, so that a missing file does not leave a mixed set in app\libs
     $deps = Join-Path $build '_deps'
     $main = Join-Path $build 'libmain.so'
     if (-not (Test-Path -LiteralPath $main)) { throw "missing $main" }
     $copies = @(
+        (Join-Path $build 'libwua.so'),
         (Find-Library $deps 'libSDL3.so'),
         (Join-Path $prebuilt ('sysroot\usr\lib\' + $(if ($Abi -eq 'x86_64') { 'x86_64' } else { 'aarch64' }) + '-linux-android\libc++_shared.so'))
     )
