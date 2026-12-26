@@ -23,8 +23,9 @@ import java.io.File;
 public class WwhdActivity extends SDLActivity {
     static volatile boolean running;  // the game's process state is alive (StartActivity)
 
-    // the phone's language decides for these few messages: the menus' own is known to the native code only
-    private static String tr(String de, String en) { return java.util.Locale.getDefault().getLanguage().equals("de") ? de : en; }
+    private String tr(String de, String en) {
+        return Texts.tr(this, new Settings(getExternalFilesDir(null)).get("menuLanguage", Texts.ofPhone()), de, en);
+    }
 
     @Override
     protected String[] getLibraries() {

@@ -1,0 +1,181 @@
+30 is the original. 60 is twice as smooth but uses more battery.|30 est l'original. 60 est deux fois plus fluide, mais consomme plus de batterie.|30 è l'originale. 60 è due volte più fluido, ma consuma più batteria.|30 es el original. 60 es el doble de fluido, pero gasta más batería.|30 is het origineel. 60 is twee keer zo vloeiend, maar kost meer batterij.|30 er originalen. 60 er dobbelt så flydende, men bruger mere batteri.|30 on alkuperäinen. 60 on kaksi kertaa sulavampi, mutta kuluttaa enemmän akkua.|30 er originalen. 60 er dobbelt så jevnt, men bruker mer batteri.|30 är originalet. 60 är dubbelt så mjukt men drar mer batteri.
+[Attack 1]|[Attaque 1]|[Attacco 1]|[Ataque 1]|[Aanval 1]|[Angreb 1]|[Hyökkäys 1]|[Angrep 1]|[Attack 1]
+[Attack 2]|[Attaque 2]|[Attacco 2]|[Ataque 2]|[Aanval 2]|[Angreb 2]|[Hyökkäys 2]|[Angrep 2]|[Attack 2]
+[Attack 3]|[Attaque 3]|[Attacco 3]|[Ataque 3]|[Aanval 3]|[Angreb 3]|[Hyökkäys 3]|[Angrep 3]|[Attack 3]
+Hat |Chapeau |Cappello |Sombrero |Hoed |Hat |Hattu |Hatt |Hatt 
+Max. Health|Santé max.|Salute max.|Salud máx.|Max. gezondheid|Maks. helbred|Enimm.terveys|Maks. helse|Max. hälsa
+Armor|Armure|Armatura|Armadura|Pantser|Rustning|Panssari|Rustning|Rustning
+Elemental Power|Puissance élémentaire|Potere elementale|Poder elemental|Elementkracht|Elementkraft|Elementtivoima|Elementkraft|Elementkraft
+Speed|Vitesse|Velocità|Velocidad|Snelheid|Fart|Nopeus|Fart|Fart
+Crit. Hit|Coup crit.|Colpo crit.|Golpe crít.|Kritieke treffer|Kritisk hit|Kriittinen osuma|Kritisk treff|Kritisk träff
+Crit. Multiplier|Multipl. critique|Moltiplic. critico|Multipl. crítico|Kritieke factor|Kritisk faktor|Kriittinen kerroin|Kritisk faktor|Kritisk faktor
+Figure |Figurine |Statuetta |Figura |Figuur |Figur |Hahmo |Figur |Figur 
+Path B|Voie B|Percorso B|Senda B|Pad B|Vej B|Polku B|Vei B|Väg B
+Path A|Voie A|Percorso A|Senda A|Pad A|Vej A|Polku A|Vei A|Väg A
+Ability |Capacité |Abilità |Habilidad |Vaardigheid |Evne |Kyky |Evne |Förmåga 
+Nightmare|Cauchemar|Incubo|Pesadilla|Nachtmerrie|Mareridt|Painajainen|Mareritt|Mardröm
+Rank|Rang|Grado|Rango|Rang|Rang|Arvo|Rang|Rang
+Stars|Étoiles|Stelle|Estrellas|Sterren|Stjerner|Tähdet|Stjerner|Stjärnor
+Never|Jamais|Mai|Nunca|Nooit|Aldrig|Ei koskaan|Aldri|Aldrig
+Easy|Facile|Facile|Fácil|Makkelijk|Let|Helppo|Lett|Lätt
+Medium|Moyen|Medio|Media|Gemiddeld|Mellem|Keskitaso|Middels|Medel
+Hard|Difficile|Difficile|Difícil|Moeilijk|Svær|Vaikea|Vanskelig|Svår
+Automatic|Automatique|Automatico|Automático|Automatisch|Automatisk|Automaattinen|Automatisk|Automatisk
+Slot |Emplacement |Slot |Ranura |Plek |Plads |Paikka |Plass |Plats 
+not enough storage space|espace de stockage insuffisant|spazio di archiviazione insufficiente|no hay espacio suficiente|onvoldoende opslagruimte|ikke nok lagerplads|tallennustila ei riitä|ikke nok lagringsplass|inte tillräckligt med lagringsutrymme
+the file cannot be written|impossible d'écrire le fichier|impossibile scrivere il file|no se puede escribir el archivo|het bestand kan niet worden geschreven|filen kan ikke skrives|tiedostoa ei voi kirjoittaa|filen kan ikke skrives|filen kan inte skrivas
+empty|vide|vuoto|vacía|leeg|tom|tyhjä|tom|tom
+the file is damaged|le fichier est endommagé|il file è danneggiato|el archivo está dañado|het bestand is beschadigd|filen er beskadiget|tiedosto on vioittunut|filen er skadet|filen är skadad
+the state is from another version of the app and no longer fits|la sauvegarde vient d'une autre version de l'appli et ne convient plus|lo stato viene da un'altra versione dell'app e non è più adatto|el estado es de otra versión de la aplicación y ya no sirve|de opslag komt uit een andere versie van de app en past niet meer|tilstanden er fra en anden version af appen og passer ikke længere|tila on sovelluksen toisesta versiosta eikä enää sovi|tilstanden er fra en annen versjon av appen og passer ikke lenger|läget är från en annan version av appen och passar inte längre
+not enough free memory|mémoire libre insuffisante|memoria libera insufficiente|no hay memoria libre suficiente|onvoldoende vrij geheugen|ikke nok ledig hukommelse|vapaa muisti ei riitä|ikke nok ledig minne|inte tillräckligt med ledigt minne
+: not possible while loading| : impossible pendant un chargement|: non possibile durante il caricamento|: no es posible durante la carga|: niet mogelijk tijdens het laden|: ikke muligt under indlæsning|: ei onnistu latauksen aikana|: ikke mulig under lasting|: inte möjligt under laddning
+: only possible in a level or in the town| : seulement dans un niveau ou en ville|: possibile solo in un livello o in città|: solo es posible en un nivel o en la ciudad|: kan alleen in een level of in de stad|: kun muligt i en bane eller i byen|: onnistuu vain tasossa tai kylässä|: bare mulig i et nivå eller i byen|: bara möjligt i en bana eller i staden
+: not enough free memory| : mémoire libre insuffisante|: memoria libera insufficiente|: no hay memoria libre suficiente|: onvoldoende vrij geheugen|: ikke nok ledig hukommelse|: vapaa muisti ei riitä|: ikke nok ledig minne|: inte tillräckligt med ledigt minne
+: not saved, the game was busy| : non sauvegardé, le jeu était occupé|: non salvato, il gioco era occupato|: no se guardó, el juego estaba ocupado|: niet opgeslagen, het spel was bezig|: ikke gemt, spillet var optaget|: ei tallennettu, peli oli varattu|: ikke lagret, spillet var opptatt|: inte sparat, spelet var upptaget
+ saved| : sauvegardé|: salvato|: guardado| opgeslagen| gemt| tallennettu| lagret| sparad
+: not saved, | : non sauvegardé, |: non salvato, |: no se guardó, |: niet opgeslagen, |: ikke gemt, |: ei tallennettu, |: ikke lagret, |: inte sparat, 
+: loading the level …| : chargement du niveau …|: caricamento del livello …|: cargando el nivel …|: level wordt geladen …|: banen indlæses …|: tasoa ladataan …|: laster nivået …|: laddar banan …
+ loaded| : chargé|: caricato|: cargado| geladen| indlæst| ladattu| lastet| laddad
+: not loaded, the saved games could not be backed up| : non chargé, impossible de copier les parties sauvegardées|: non caricato, impossibile fare il backup delle partite|: no se cargó, no se pudo hacer copia de las partidas|: niet geladen, er kon geen back-up van de spellen worden gemaakt|: ikke indlæst, spillene kunne ikke sikkerhedskopieres|: ei ladattu, tallennuksia ei voitu varmuuskopioida|: ikke lastet, spillene kunne ikke sikkerhetskopieres|: inte laddat, sparfilerna kunde inte säkerhetskopieras
+: the game itself is saving, please try again in a moment| : le jeu est en train de sauvegarder, réessaie dans un instant|: il gioco sta salvando, riprova tra un attimo|: el juego está guardando, inténtalo de nuevo en un momento|: het spel slaat zelf op, probeer het zo nog eens|: spillet gemmer selv, prøv igen om lidt|: peli tallentaa itse, yritä hetken päästä uudelleen|: spillet lagrer selv, prøv igjen om litt|: spelet sparar själv, försök igen om en stund
+: no longer fits (a level has been loaded since)| : ne convient plus (un niveau a été chargé depuis)|: non è più adatto (nel frattempo è stato caricato un livello)|: ya no sirve (se ha cargado un nivel desde entonces)|: past niet meer (er is sindsdien een level geladen)|: passer ikke længere (en bane er indlæst siden)|: ei enää sovi (taso on ladattu sen jälkeen)|: passer ikke lenger (et nivå er lastet siden)|: passar inte längre (en bana har laddats sedan dess)
+: not possible right now, please try again| : impossible pour le moment, réessaie|: al momento non è possibile, riprova|: ahora no es posible, inténtalo de nuevo|: nu niet mogelijk, probeer het opnieuw|: ikke muligt lige nu, prøv igen|: ei onnistu juuri nyt, yritä uudelleen|: ikke mulig akkurat nå, prøv igjen|: inte möjligt just nu, försök igen
+not enough memory|mémoire insuffisante|memoria insufficiente|no hay memoria suficiente|onvoldoende geheugen|ikke nok hukommelse|muisti ei riitä|ikke nok minne|inte tillräckligt med minne
+Which hat?|Quel chapeau ?|Quale cappello?|¿Qué sombrero?|Welke hoed?|Hvilken hat?|Mikä hattu?|Hvilken hatt?|Vilken hatt?
+Back|Retour|Indietro|Atrás|Terug|Tilbage|Takaisin|Tilbake|Tillbaka
+No hat|Aucun chapeau|Nessun cappello|Sin sombrero|Geen hoed|Ingen hat|Ei hattua|Ingen hatt|Ingen hatt
+No figure in the game yet|Pas encore de figurine en jeu|Ancora nessuna statuetta in gioco|Aún no hay ninguna figura en el juego|Nog geen figuur in het spel|Ingen figur i spillet endnu|Pelissä ei ole vielä hahmoa|Ingen figur i spillet ennå|Ingen figur i spelet än
+Take your Skylander into a level or the town, then open the editor again.|Entre dans un niveau ou en ville avec ton Skylander, puis rouvre l'éditeur.|Porta il tuo Skylander in un livello o in città, poi riapri l'editor.|Lleva a tu Skylander a un nivel o a la ciudad y vuelve a abrir el editor.|Ga met je Skylander een level of de stad in en open de editor opnieuw.|Tag din Skylander med ind i en bane eller byen, og åbn editoren igen.|Vie Skylanderisi tasoon tai kylään ja avaa muokkain uudelleen.|Ta med Skylanderen din inn i et nivå eller byen, og åpne redigeringen igjen.|Ta med din Skylander till en bana eller staden och öppna redigeraren igen.
+Just swapped? Wait until the figure is in the game.|Tu viens de changer ? Attends que la figurine soit en jeu.|Appena cambiato? Aspetta che la statuetta sia in gioco.|¿Acabas de cambiar? Espera a que la figura esté en el juego.|Net gewisseld? Wacht tot het figuur in het spel is.|Lige skiftet? Vent, til figuren er i spillet.|Vaihdoitko juuri? Odota, kunnes hahmo on pelissä.|Nettopp byttet? Vent til figuren er i spillet.|Nyss bytt? Vänta tills figuren är i spelet.
+Also sets the experience to the start of this level.|Remet aussi l'expérience au début de ce niveau.|Imposta anche l'esperienza all'inizio di questo livello.|También pone la experiencia al principio de este nivel.|Zet ook de ervaring op het begin van dit niveau.|Sætter også erfaringen til starten af dette niveau.|Asettaa myös kokemuksen tämän tason alkuun.|Setter også erfaringen til starten av dette nivået.|Sätter även erfarenheten till början av den här nivån.
+Hat|Chapeau|Cappello|Sombrero|Hoed|Hat|Hattu|Hatt|Hatt
+Choose|Choisir|Scegli|Elegir|Kiezen|Vælg|Valitse|Velg|Välj
+All abilities|Toutes les capacités|Tutte le abilità|Todas las habilidades|Alle vaardigheden|Alle evner|Kaikki kyvyt|Alle evner|Alla förmågor
+Unlocks everything, including the Soul Gem and both paths.|Débloque tout, y compris la gemme d'âme et les deux voies.|Sblocca tutto, compresi la gemma dell'anima e i due percorsi.|Desbloquea todo, también la gema del alma y las dos sendas.|Ontgrendelt alles, ook de Soul Gem en beide paden.|Låser alt op, også sjæleædelstenen og begge veje.|Avaa kaiken, myös sielukiven ja molemmat polut.|Låser opp alt, også sjelejuvelen og begge veiene.|Låser upp allt, även själsjuvelen och båda vägarna.
+Unlock|Débloquer|Sblocca|Desbloquear|Ontgrendelen|Lås op|Avaa|Lås opp|Lås upp
+Bottom: |Bas : |Parte bassa: |Parte inferior: |Onderkant: |Underdel: |Alaosa: |Underdel: |Underdel: 
+Top: |Haut : |Parte alta: |Parte superior: |Bovenkant: |Overdel: |Yläosa: |Overdel: |Överdel: 
+Abilities|Capacités|Abilità|Habilidades|Vaardigheden|Evner|Kyvyt|Evner|Förmågor
+Path|Voie|Percorso|Senda|Pad|Vej|Polku|Vei|Väg
+Only one of the two paths counts at a time.|Une seule des deux voies compte à la fois.|Vale solo uno dei due percorsi alla volta.|Solo vale una de las dos sendas a la vez.|Slechts één van de twee paden telt tegelijk.|Kun én af de to veje gælder ad gangen.|Vain toinen poluista on voimassa kerrallaan.|Bare én av de to veiene gjelder om gangen.|Bara en av de två vägarna gäller åt gången.
+, other path|, autre voie|, altro percorso|, otra senda|, ander pad|, anden vej|, toinen polku|, annen vei|, annan väg
+Soul Gem|Gemme d'âme|Gemma dell'anima|Gema del alma|Soul Gem|Sjæleædelsten|Sielukivi|Sjelejuvel|Själsjuvel
+Wow Pow|Wow Pow|Wow Pow|Wow Pow|Wow Pow|Wow Pow|Wow Pow|Wow Pow|Wow Pow
+ taken off the portal| retiré du portail| tolto dal portale| retirado del portal| van het portaal gehaald| taget af portalen| poistettu portaalilta| tatt av portalen| borttagen från portalen
+ joins you| t'accompagne| ti accompagna| te acompaña| doet mee| slutter sig til dig| liittyy seuraasi| blir med deg| följer med dig
+ is active| est actif| è attivo| está activo| is actief| er aktiv| on aktiivinen| er aktiv| är aktiv
+ is already on the portal for player | est déjà sur le portail pour le joueur | è già sul portale per il giocatore | ya está en el portal para el jugador | staat al op het portaal voor speler | står allerede på portalen for spiller | on jo portaalilla pelaajalla | står allerede på portalen for spiller | står redan på portalen för spelare 
+ enters the portal| entre sur le portail| entra nel portale| entra en el portal| komt op het portaal| træder op på portalen| astuu portaalille| går inn på portalen| kliver upp på portalen
+Player 1|Joueur 1|Giocatore 1|Jugador 1|Speler 1|Spiller 1|Pelaaja 1|Spiller 1|Spelare 1
+Player 2|Joueur 2|Giocatore 2|Jugador 2|Speler 2|Spiller 2|Pelaaja 2|Spiller 2|Spelare 2
+Your Skylander|Ton Skylander|Il tuo Skylander|Tu Skylander|Jouw Skylander|Din Skylander|Skylanderisi|Din Skylander|Din Skylander
+missing|manquant|manca|falta|ontbreekt|mangler|puuttuu|mangler|saknas
+Top|Haut|Parte alta|Superior|Boven|Overdel|Yläosa|Overdel|Överdel
+Bottom|Bas|Parte bassa|Inferior|Onder|Underdel|Alaosa|Underdel|Underdel
+Nobody on the portal yet|Personne sur le portail|Ancora nessuno sul portale|Aún no hay nadie en el portal|Nog niemand op het portaal|Ingen på portalen endnu|Portaalilla ei ole vielä ketään|Ingen på portalen ennå|Ingen på portalen än
+Tap a figure on the right|Touche une figurine à droite|Tocca una statuetta a destra|Toca una figura a la derecha|Tik rechts op een figuur|Tryk på en figur til højre|Napauta hahmoa oikealla|Trykk på en figur til høyre|Tryck på en figur till höger
+with |avec |con |con |met |med |mukana |med |med 
+Choose another figure|Choisir une autre figurine|Scegli un'altra statuetta|Elegir otra figura|Ander figuur kiezen|Vælg en anden figur|Valitse toinen hahmo|Velg en annen figur|Välj en annan figur
+Edit|Modifier|Modifica|Editar|Bewerken|Rediger|Muokkaa|Rediger|Redigera
+Take off|Retirer|Togli|Quitar|Weghalen|Tag af|Poista|Ta av|Ta bort
+Active|Actif|Attivo|Activo|Actief|Aktiv|Aktiivinen|Aktiv|Aktiv
+On the portal|Sur le portail|Sul portale|En el portal|Op het portaal|På portalen|Portaalilla|På portalen|På portalen
+Edit Skylander|Modifier le Skylander|Modifica Skylander|Editar Skylander|Skylander bewerken|Rediger Skylander|Muokkaa Skylanderia|Rediger Skylander|Redigera Skylander
+Choose a Skylander|Choisis un Skylander|Scegli uno Skylander|Elige un Skylander|Kies een Skylander|Vælg en Skylander|Valitse Skylander|Velg en Skylander|Välj en Skylander
+Settings|Réglages|Impostazioni|Ajustes|Instellingen|Indstillinger|Asetukset|Innstillinger|Inställningar
+Done|Terminé|Fatto|Listo|Klaar|Færdig|Valmis|Ferdig|Klar
+All|Tous|Tutti|Todos|Alle|Alle|Kaikki|Alle|Alla
+Air|Air|Aria|Aire|Lucht|Luft|Ilma|Luft|Luft
+Earth|Terre|Terra|Tierra|Aarde|Jord|Maa|Jord|Jord
+Fire|Feu|Fuoco|Fuego|Vuur|Ild|Tuli|Ild|Eld
+Life|Vie|Vita|Vida|Leven|Liv|Elämä|Liv|Liv
+Magic|Magie|Magia|Magia|Magie|Magi|Taika|Magi|Magi
+Tech|Tech|Tecnologia|Tecnología|Techniek|Teknik|Tekniikka|Teknologi|Teknik
+Undead|Mort-vivant|Non morto|No muerto|Ondood|Udød|Epäkuollut|Udød|Odöd
+Water|Eau|Acqua|Agua|Water|Vand|Vesi|Vann|Vatten
+SWAP Force|SWAP Force|SWAP Force|SWAP Force|SWAP Force|SWAP Force|SWAP Force|SWAP Force|SWAP Force
+New|Nouveaux|Nuovi|Nuevos|Nieuw|Nye|Uudet|Nye|Nya
+Giants|Giants|Giants|Giants|Giants|Giants|Giants|Giants|Giants
+Classics|Classiques|Classici|Clásicos|Klassiekers|Klassikere|Klassikot|Klassikere|Klassiker
+Variants|Variantes|Varianti|Variantes|Varianten|Varianter|Muunnelmat|Varianter|Varianter
+Sidekicks|Acolytes|Aiutanti|Compañeros|Maatjes|Hjælpere|Apurit|Hjelpere|Medhjälpare
+Adventure|Aventure|Avventura|Aventura|Avontuur|Eventyr|Seikkailu|Eventyr|Äventyr
+Legendary|Légendaire|Leggendario|Legendario|Legendarisch|Legendarisk|Legendaarinen|Legendarisk|Legendarisk
+Rare|Rare|Raro|Raro|Zeldzaam|Sjælden|Harvinainen|Sjelden|Sällsynt
+Series 2|Série 2|Serie 2|Serie 2|Serie 2|Serie 2|Sarja 2|Serie 2|Serie 2
+Series 3|Série 3|Serie 3|Serie 3|Serie 3|Serie 3|Sarja 3|Serie 3|Serie 3
+Special|Spécial|Speciale|Especial|Speciaal|Speciel|Erikois|Spesiell|Special
+Dark|Obscur|Oscuro|Oscuro|Duister|Mørk|Tumma|Mørk|Mörk
+Platinum|Platine|Platino|Platino|Platina|Platin|Platina|Platina|Platina
+magic effect|effet magique|effetto magico|efecto mágico|magisch effect|magisk effekt|taikavaikutus|magisk effekt|magisk effekt
+unlocks an arena|débloque une arène|sblocca un'arena|desbloquea una arena|ontgrendelt een arena|låser en arena op|avaa areenan|låser opp en arena|låser upp en arena
+unlocks a level|débloque un niveau|sblocca un livello|desbloquea un nivel|ontgrendelt een level|låser en bane op|avaa tason|låser opp et nivå|låser upp en bana
+Whole figure|Figurine entière|Statuetta intera|Figura entera|Heel figuur|Hel figur|Koko hahmo|Hel figur|Hel figur
+Top only|Haut seulement|Solo parte alta|Solo superior|Alleen boven|Kun overdel|Vain yläosa|Bare overdel|Bara överdel
+Bottom only|Bas seulement|Solo parte bassa|Solo inferior|Alleen onder|Kun underdel|Vain alaosa|Bare underdel|Bara underdel
+Cancel|Annuler|Annulla|Cancelar|Annuleren|Annuller|Peruuta|Avbryt|Avbryt
+Really everything here?|Vraiment tout ici ?|Davvero tutto qui?|¿De verdad todo aquí?|Echt alles hier?|Virkelig alt her?|Varmasti kaikki täällä?|Virkelig alt her?|Verkligen allt här?
+Really reset everything here?|Vraiment tout réinitialiser ici ?|Azzerare davvero tutto qui?|¿De verdad restablecer todo aquí?|Hier echt alles terugzetten?|Virkelig nulstille alt her?|Nollataanko varmasti kaikki täällä?|Virkelig nullstille alt her?|Verkligen återställa allt här?
+A backup copy is made first.|Une copie de sauvegarde est faite avant.|Prima viene fatta una copia di backup.|Antes se hace una copia de seguridad.|Eerst wordt een back-up gemaakt.|Der laves en sikkerhedskopi først.|Ensin tehdään varmuuskopio.|Det lages en sikkerhetskopi først.|En säkerhetskopia görs först.
+Yes|Oui|Sì|Sí|Ja|Ja|Kyllä|Ja|Ja
+All at once|Tout d'un coup|Tutto insieme|Todo a la vez|Alles tegelijk|Alt på én gang|Kaikki kerralla|Alt på én gang|Allt på en gång
+None|Aucun|Nessuno|Ninguno|Geen|Ingen|Ei mitään|Ingen|Inga
+Reached: |Atteint : |Raggiunto: |Alcanzado: |Bereikt: |Nået: |Saavutettu: |Nådd: |Uppnått: 
+. Finishing opens all chapters and the town after the finale. The only way back is the backup copy.|. Terminer ouvre tous les chapitres et la ville d'après la fin. Le seul retour possible est la copie de sauvegarde.|. Completandola si aprono tutti i capitoli e la città dopo il finale. L'unico modo per tornare indietro è la copia di backup.|. Al terminar se abren todos los capítulos y la ciudad tras el final. La única vuelta atrás es la copia de seguridad.|. Voltooien opent alle hoofdstukken en de stad na de finale. Terug kan alleen met de back-up.|. Når du afslutter, åbnes alle kapitler og byen efter finalen. Den eneste vej tilbage er sikkerhedskopien.|. Päättäminen avaa kaikki luvut ja finaalin jälkeisen kylän. Takaisin pääsee vain varmuuskopiolla.|. Når du fullfører, åpnes alle kapitler og byen etter finalen. Eneste vei tilbake er sikkerhetskopien.|. När du avslutar öppnas alla kapitel och staden efter finalen. Enda vägen tillbaka är säkerhetskopian.
+Story finished|Histoire terminée|Storia completata|Historia terminada|Verhaal voltooid|Historien gennemført|Tarina suoritettu|Historien fullført|Berättelsen avklarad
+Really finish the story?|Vraiment terminer l'histoire ?|Completare davvero la storia?|¿De verdad terminar la historia?|Verhaal echt voltooien?|Virkelig afslutte historien?|Päätetäänkö tarina varmasti?|Virkelig fullføre historien?|Verkligen avsluta berättelsen?
+Story|Histoire|Storia|Historia|Verhaal|Historie|Tarina|Historie|Berättelse
+Finish|Terminer|Completa|Terminar|Voltooien|Afslut|Päätä|Fullfør|Avsluta
+There is nothing here.|Il n'y a rien ici.|Qui non c'è niente.|Aquí no hay nada.|Hier is niets.|Her er ikke noget.|Täällä ei ole mitään.|Det er ingenting her.|Här finns ingenting.
+Not in Woodburrow yet|Pas encore à Woodburrow|Non ancora a Woodburrow|Aún no estás en Woodburrow|Nog niet in Woodburrow|Ikke i Woodburrow endnu|Ei vielä Woodburrow'ssa|Ikke i Woodburrow ennå|Inte i Woodburrow än
+No save game loaded|Aucune partie chargée|Nessuna partita caricata|Ninguna partida cargada|Geen spel geladen|Intet gemt spil indlæst|Tallennusta ei ole ladattu|Ingen lagret fil lastet|Inget sparat spel laddat
+Load your save game in the game and go to the town of Woodburrow, then open this page again. It does not work in arenas.|Charge ta partie dans le jeu et va dans la ville de Woodburrow, puis rouvre cette page. Cela ne marche pas dans les arènes.|Carica la tua partita nel gioco e vai nella città di Woodburrow, poi riapri questa pagina. Nelle arene non funziona.|Carga tu partida en el juego, ve a la ciudad de Woodburrow y vuelve a abrir esta página. En las arenas no funciona.|Laad je spel en ga naar de stad Woodburrow, open deze pagina dan opnieuw. In arena's werkt het niet.|Indlæs dit gemte spil, gå til byen Woodburrow, og åbn siden igen. Det virker ikke i arenaer.|Lataa tallennuksesi pelissä, mene Woodburrow'n kylään ja avaa tämä sivu uudelleen. Areenoilla se ei toimi.|Last det lagrede spillet, gå til byen Woodburrow og åpne siden igjen. Det virker ikke i arenaer.|Ladda ditt sparade spel, gå till staden Woodburrow och öppna sidan igen. Det fungerar inte i arenor.
+Straight to Woodburrow|Directement à Woodburrow|Subito a Woodburrow|Directo a Woodburrow|Direct naar Woodburrow|Direkte til Woodburrow|Suoraan Woodburrow'hun|Rett til Woodburrow|Direkt till Woodburrow
+Skips the tutorial and takes this save game to the first town.|Passe le tutoriel et amène cette partie à la première ville.|Salta il tutorial e porta questa partita alla prima città.|Salta el tutorial y lleva esta partida a la primera ciudad.|Slaat de uitleg over en brengt dit spel naar de eerste stad.|Springer introduktionen over og tager dette spil til den første by.|Ohittaa opastuksen ja vie tämän pelin ensimmäiseen kylään.|Hopper over opplæringen og tar dette spillet til den første byen.|Hoppar över introduktionen och tar det här spelet till den första staden.
+Go|Y aller|Vai|Ir|Ga|Gå|Mene|Gå|Gå
+%d of %d chapters, %d%% of the story, %d portal master stars|%d chapitres sur %d, %d%% de l'histoire, %d étoiles de Maître du Portail|%d capitoli su %d, %d%% della storia, %d stelle Maestro dei Portali|%d de %d capítulos, %d%% de la historia, %d estrellas de Portal Master|%d van %d hoofdstukken, %d%% van het verhaal, %d portaalmeestersterren|%d af %d kapitler, %d%% af historien, %d portalmesterstjerner|%d/%d lukua, %d%% tarinasta, %d portaalimestarin tähteä|%d av %d kapitler, %d%% av historien, %d portalmesterstjerner|%d av %d kapitel, %d%% av berättelsen, %d portalmästarstjärnor
+Your save game|Ta partie|La tua partita|Tu partida|Jouw spel|Dit gemte spil|Tallennuksesi|Ditt lagrede spill|Ditt sparade spel
+Really everything to 100%?|Vraiment tout à 100 % ?|Davvero tutto al 100%?|¿De verdad todo al 100 %?|Echt alles naar 100%?|Virkelig alt til 100 %?|Varmasti kaikki 100 %:iin?|Virkelig alt til 100 %?|Verkligen allt till 100 %?
+This changes the whole save game and cannot be undone in the game. It is copied to backup-before-100 first; if that fails, nothing happens. Afterwards go to the main menu and load it again.|Cela modifie toute la partie et ne peut pas être annulé dans le jeu. Elle est d'abord copiée dans backup-before-100 ; si cela échoue, rien ne se passe. Va ensuite au menu principal et recharge-la.|Cambia tutta la partita e non si può annullare nel gioco. Prima viene copiata in backup-before-100; se fallisce, non succede nulla. Poi vai al menu principale e ricaricala.|Esto cambia toda la partida y no se puede deshacer en el juego. Antes se copia en backup-before-100; si falla, no pasa nada. Después ve al menú principal y vuelve a cargarla.|Dit verandert het hele spel en kan in het spel niet ongedaan worden gemaakt. Het wordt eerst gekopieerd naar backup-before-100; lukt dat niet, dan gebeurt er niets. Ga daarna naar het hoofdmenu en laad het opnieuw.|Dette ændrer hele det gemte spil og kan ikke fortrydes i spillet. Det kopieres først til backup-before-100; mislykkes det, sker der ingenting. Gå derefter til hovedmenuen og indlæs det igen.|Tämä muuttaa koko tallennuksen, eikä sitä voi perua pelissä. Se kopioidaan ensin kansioon backup-before-100; jos se epäonnistuu, mitään ei tapahdu. Mene sitten päävalikkoon ja lataa se uudelleen.|Dette endrer hele det lagrede spillet og kan ikke angres i spillet. Det kopieres først til backup-before-100; hvis det mislykkes, skjer ingenting. Gå deretter til hovedmenyen og last det på nytt.|Detta ändrar hela det sparade spelet och kan inte ångras i spelet. Det kopieras först till backup-before-100; misslyckas det händer ingenting. Gå sedan till huvudmenyn och ladda det igen.
+Yes, all|Oui, tout|Sì, tutto|Sí, todo|Ja, alles|Ja, alt|Kyllä, kaikki|Ja, alt|Ja, allt
+Everything to 100%|Tout à 100 %|Tutto al 100%|Todo al 100 %|Alles naar 100%|Alt til 100 %|Kaikki 100 %:iin|Alt til 100 %|Allt till 100 %
+Story, stars, collectibles, accolades and all modes. Figures and gold stay as they are.|Histoire, étoiles, objets, distinctions et tous les modes. Figurines et or restent inchangés.|Storia, stelle, oggetti, riconoscimenti e tutte le modalità. Statuette e oro restano come sono.|Historia, estrellas, objetos, méritos y todos los modos. Las figuras y el oro no cambian.|Verhaal, sterren, vondsten, onderscheidingen en alle modi. Figuren en goud blijven zoals ze zijn.|Historie, stjerner, samleobjekter, hædersbevisninger og alle tilstande. Figurer og guld forbliver uændret.|Tarina, tähdet, keräiltävät, kunnianosoitukset ja kaikki tilat. Hahmot ja kulta pysyvät ennallaan.|Historie, stjerner, samleobjekter, utmerkelser og alle moduser. Figurer og gull forblir uendret.|Berättelse, stjärnor, samlarföremål, utmärkelser och alla lägen. Figurer och guld förblir som de är.
+100% …|100 % …|100% …|100 % …|100% …|100 % …|100 % …|100 % …|100 % …
+. Follows from stars and accolades.|. Dépend des étoiles et des distinctions.|. Dipende da stelle e riconoscimenti.|. Depende de las estrellas y los méritos.|. Volgt uit sterren en onderscheidingen.|. Følger af stjerner og hædersbevisninger.|. Määräytyy tähdistä ja kunnianosoituksista.|. Følger av stjerner og utmerkelser.|. Följer av stjärnor och utmärkelser.
+ of | sur | su | de | van | af | / | av | av 
+ complete| complet| completato| completo| voltooid| fuldført| valmiina| fullført| klart
+View|Voir|Mostra|Ver|Bekijken|Vis|Näytä|Vis|Visa
+Chapters: stars|Chapitres : étoiles|Capitoli: stelle|Capítulos: estrellas|Hoofdstukken: sterren|Kapitler: stjerner|Luvut: tähdet|Kapitler: stjerner|Kapitel: stjärnor
+Time attack: stars|Contre-la-montre : étoiles|Sfida a tempo: stelle|Contrarreloj: estrellas|Tijdrace: sterren|På tid: stjerner|Aika-ajo: tähdet|På tid: stjerner|Tidslopp: stjärnor
+Score mode: stars|Mode score : étoiles|Modalità punteggio: stelle|Modo puntuación: estrellas|Scoremodus: sterren|Pointjagt: stjerner|Pistejahti: tähdet|Poengjakt: stjerner|Poängjakt: stjärnor
+SWAP zones: stars|Zones SWAP : étoiles|Zone SWAP: stelle|Zonas SWAP: estrellas|SWAP-zones: sterren|SWAP-zoner: stjerner|SWAP-alueet: tähdet|SWAP-soner: stjerner|SWAP-zoner: stjärnor
+Bonus missions: stars|Missions bonus : étoiles|Missioni bonus: stelle|Misiones extra: estrellas|Bonusmissies: sterren|Bonusmissioner: stjerner|Bonustehtävät: tähdet|Bonusoppdrag: stjerner|Bonusuppdrag: stjärnor
+Arenas alone: stars|Arènes en solo : étoiles|Arene da soli: stelle|Arenas en solitario: estrellas|Arena's alleen: sterren|Arenaer alene: stjerner|Areenat yksin: tähdet|Arenaer alene: stjerner|Arenor ensam: stjärnor
+Arenas for two: stars|Arènes à deux : étoiles|Arene in due: stelle|Arenas para dos: estrellas|Arena's met z'n tweeën: sterren|Arenaer for to: stjerner|Areenat kaksin: tähdet|Arenaer for to: stjerner|Arenor för två: stjärnor
+Hats|Chapeaux|Cappelli|Sombreros|Hoeden|Hatte|Hatut|Hatter|Hattar
+Charms|Porte-bonheur|Portafortuna|Amuletos|Geluksbrengers|Lykkeamuletter|Onnenkalut|Lykkeamuletter|Lyckoamuletter
+Charm|Porte-bonheur|Portafortuna|Amuleto|Geluksbrenger|Lykkeamulet|Onnenkalu|Lykkeamulett|Lyckoamulett
+Legendary treasures|Trésors légendaires|Tesori leggendari|Tesoros legendarios|Legendarische schatten|Legendariske skatte|Legendaariset aarteet|Legendariske skatter|Legendariska skatter
+Treasure|Trésor|Tesoro|Tesoro|Schat|Skat|Aarre|Skatt|Skatt
+Soul Gems|Gemmes d'âme|Gemme dell'anima|Gemas del alma|Soul Gems|Sjæleædelsten|Sielukivet|Sjelejuveler|Själsjuveler
+Story scrolls|Parchemins|Pergamene|Pergaminos|Verhaalrollen|Skriftruller|Tarinakääröt|Skriftruller|Skriftrullar
+Scroll|Parchemin|Pergamena|Pergamino|Rol|Skriftrulle|Käärö|Skriftrull|Skriftrulle
+Winged Sapphires|Saphirs ailés|Zaffiri alati|Zafiros alados|Gevleugelde saffieren|Vingede safirer|Siivekkäät safiirit|Vingede safirer|Bevingade safirer
+Sapphire|Saphir|Zaffiro|Zafiro|Saffier|Safir|Safiiri|Safir|Safir
+Bonus mission maps|Cartes des missions bonus|Mappe delle missioni bonus|Mapas de misiones extra|Kaarten van bonusmissies|Kort til bonusmissioner|Bonustehtävien kartat|Kart til bonusoppdrag|Kartor till bonusuppdrag
+Map|Carte|Mappa|Mapa|Kaart|Kort|Kartta|Kart|Karta
+SWAP zones unlocked|Zones SWAP débloquées|Zone SWAP sbloccate|Zonas SWAP desbloqueadas|SWAP-zones ontgrendeld|SWAP-zoner låst op|Avatut SWAP-alueet|SWAP-soner låst opp|Upplåsta SWAP-zoner
+SWAP zone|Zone SWAP|Zona SWAP|Zona SWAP|SWAP-zone|SWAP-zone|SWAP-alue|SWAP-sone|SWAP-zon
+Arenas unlocked|Arènes débloquées|Arene sbloccate|Arenas desbloqueadas|Arena's ontgrendeld|Arenaer låst op|Avatut areenat|Arenaer låst opp|Upplåsta arenor
+Arena|Arène|Arena|Arena|Arena|Arena|Areena|Arena|Arena
+Accolades: challenges|Distinctions : défis|Riconoscimenti: sfide|Méritos: desafíos|Onderscheidingen: uitdagingen|Hædersbevisninger: udfordringer|Kunnianosoitukset: haasteet|Utmerkelser: utfordringer|Utmärkelser: utmaningar
+Accolades: collecting|Distinctions : collection|Riconoscimenti: collezione|Méritos: colección|Onderscheidingen: verzamelen|Hædersbevisninger: samling|Kunnianosoitukset: keräily|Utmerkelser: samling|Utmärkelser: samlande
+Accolades: exploring|Distinctions : exploration|Riconoscimenti: esplorazione|Méritos: exploración|Onderscheidingen: verkennen|Hædersbevisninger: udforskning|Kunnianosoitukset: tutkiminen|Utmerkelser: utforsking|Utmärkelser: utforskande
+Accolades: figures|Distinctions : figurines|Riconoscimenti: statuette|Méritos: figuras|Onderscheidingen: figuren|Hædersbevisninger: figurer|Kunnianosoitukset: hahmot|Utmerkelser: figurer|Utmärkelser: figurer
+Chapters: highest difficulty|Chapitres : difficulté maximale|Capitoli: difficoltà massima|Capítulos: mayor dificultad|Hoofdstukken: hoogste moeilijkheid|Kapitler: højeste sværhedsgrad|Luvut: korkein vaikeustaso|Kapitler: høyeste vanskelighetsgrad|Kapitel: högsta svårighetsgrad
+Chapters: collectibles|Chapitres : objets à trouver|Capitoli: oggetti da trovare|Capítulos: objetos|Hoofdstukken: vondsten|Kapitler: samleobjekter|Luvut: keräiltävät|Kapitler: samleobjekter|Kapitel: samlarföremål
+Unlocked modes|Modes débloqués|Modalità sbloccate|Modos desbloqueados|Ontgrendelde modi|Låste tilstande op|Avatut tilat|Opplåste moduser|Upplåsta lägen
+Portal master rank|Rang de Maître du Portail|Grado Maestro dei Portali|Rango de Portal Master|Portaalmeesterrang|Portalmesterrang|Portaalimestarin arvo|Portalmesterrang|Portalmästarrang
+Changed and saved.|Modifié et sauvegardé.|Modificato e salvato.|Cambiado y guardado.|Gewijzigd en opgeslagen.|Ændret og gemt.|Muutettu ja tallennettu.|Endret og lagret.|Ändrat och sparat.
+There was nothing to change.|Il n'y avait rien à changer.|Non c'era niente da cambiare.|No había nada que cambiar.|Er viel niets te wijzigen.|Der var intet at ændre.|Mitään muutettavaa ei ollut.|Det var ingenting å endre.|Det fanns inget att ändra.
+Changed, the game is saving …|Modifié, le jeu sauvegarde …|Modificato, il gioco sta salvando …|Cambiado, el juego está guardando …|Gewijzigd, het spel slaat op …|Ændret, spillet gemmer …|Muutettu, peli tallentaa …|Endret, spillet lagrer …|Ändrat, spelet sparar …

@@ -19,16 +19,16 @@ import java.util.Locale;
 // "Sicherung" in the game's menu (System): exports and imports saved games and figures (Transfer.java).
 public class TransferActivity extends Activity {
     private static final int EXPORT = 4974, IMPORT = 4975;
-    private boolean german;
+    private String menu;
     private File files;
 
-    private String tr(String de, String en) { return german ? de : en; }
+    private String tr(String de, String en) { return Texts.tr(this, menu, de, en); }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         files = getExternalFilesDir(null);
-        german = new Settings(files).get("menuLanguage", Locale.getDefault().getLanguage().equals("de") ? "de" : "en").equals("de");
+        menu = new Settings(files).get("menuLanguage", Texts.ofPhone());
         if (state == null) menu();
     }
     private AlertDialog.Builder box(String title, String text) {

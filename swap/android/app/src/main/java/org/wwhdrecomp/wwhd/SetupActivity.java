@@ -33,8 +33,6 @@ public class SetupActivity extends Activity {
     private static final int INK = 0xFFFFFFFF, SOFT = 0xFFB2C6E0, BLUE = 0xFF2696C4, GREEN = 0xFF2EA65C, GOLD = 0xFFFFCE54;
     private static final int CHOOSE_FOLDER = 4973, CHOOSE_WUA = 4976;
 
-    private static final String[] GAME_LANGUAGES = { "Deutsch", "English", "Français", "Italiano", "Español",
-        "Nederlands", "Dansk", "Suomi", "Norsk", "Svenska" };
     private static final String[] GAME_CODES = { "3", "1", "2", "4", "5", "10", "12", "13", "14", "15" };  // settings_menu.h
 
     // the copy of the game files goes on when the activity is made anew
@@ -49,7 +47,7 @@ public class SetupActivity extends Activity {
 
     private Settings settings;
     private File files;
-    private boolean german;
+    private String menu;  // the language of the texts
     private int step;
     private LinearLayout side, page;
     private TextView title, text, back, next;
@@ -57,7 +55,7 @@ public class SetupActivity extends Activity {
     private ProgressBar bar;
     private TextView barText;
 
-    private String tr(String de, String en) { return german ? de : en; }
+    private String tr(String de, String en) { return Texts.tr(this, menu, de, en); }
     private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
 
     @Override
@@ -66,15 +64,13 @@ public class SetupActivity extends Activity {
         files = getExternalFilesDir(null);
         GameFiles.folder(files).mkdirs();  // so that it shows up for copying over USB
         settings = new Settings(files);
-        boolean phoneGerman = Locale.getDefault().getLanguage().equals("de");
-        german = settings.get("menuLanguage", phoneGerman ? "de" : "en").equals("de");
-        settings.put("menuLanguage", german ? "de" : "en");
+        settings.put("menuLanguage", settings.get("menuLanguage", Texts.ofPhone()));
         settings.put("language", settings.get("language", languageOfPhone()));
         if (state != null) {
             step = state.getInt("step");
             for (String key : state.getStringArray("keys")) settings.put(key, state.getString("v." + key));
         }
-        german = settings.get("menuLanguage", "en").equals("de");
+        menu = settings.get("menuLanguage", "en");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setDecorFitsSystemWindows(false);
@@ -302,11 +298,11 @@ public class SetupActivity extends Activity {
     private void language() {
         head(tr("Willkommen!", "Welcome!"), tr("In fünf kurzen Schritten ist alles eingerichtet. Du kannst später alles in den Einstellungen ändern.",
             "Five short steps and everything is set up. You can change all of it later in the settings."));
-        choice("Menüsprache / Menu language", null, new String[] { "Deutsch", "English" }, german ? 0 : 1, 2, i -> {
-            german = i == 0;
-            settings.put("menuLanguage", german ? "de" : "en");
+        choice(tr("Menüsprache", "Menu language") + (menu.equals("en") ? "" : " / Menu language"), null, Texts.NAMES, find(Texts.CODES, menu), 5, i -> {
+            menu = Texts.CODES[i];
+            settings.put("menuLanguage", menu);
         });
-        setting(tr("Sprache des Spiels", "Game language"), tr("Stimmen und Texte im Spiel.", "Voices and texts in the game."), GAME_LANGUAGES, "language", "1", GAME_CODES);
+        setting(tr("Sprache des Spiels", "Game language"), tr("Stimmen und Texte im Spiel.", "Voices and texts in the game."), Texts.NAMES, "language", "1", GAME_CODES);
     }
 
     private void gameFiles() {
@@ -441,14 +437,14 @@ public class SetupActivity extends Activity {
             new String[] { "720p", "1080p", "1440p", "4K" }, "resScale", "1", "1", "1.5", "2", "3");
         setting(tr("Bilder pro Sekunde", "Frames per second"), tr("30 ist das Original, 60 ist flüssiger.", "30 is the original, 60 is smoother."), new String[] { "30", "60" }, "swap60", "0", "0", "1");
         setting(tr("Bildformat", "Picture format"), tr("Original: 16:9 mit Rändern. Gestreckt: füllt das ganze Display.", "Original: 16:9 with borders. Stretched: fills the whole display."),
-            new String[] { "Original", tr("Gestreckt", "Stretched") }, "stretch", "0", "0", "1");
+            new String[] { tr("Original", "Original"), tr("Gestreckt", "Stretched") }, "stretch", "0", "0", "1");
     }
 
     private void controls() {
         head(tr("Steuerung", "Controls"), tr("Ein Bluetooth- oder USB-Controller geht auch, einfach verbinden.", "A Bluetooth or USB controller works too, just connect it."));
-        setting(tr("Größe der Touch-Tasten", "Touch button size"), null, new String[] { tr("Klein", "Small"), "Normal", tr("Groß", "Large") }, "touchSize", "1", "0.85", "1", "1.15");
+        setting(tr("Größe der Touch-Tasten", "Touch button size"), null, new String[] { tr("Klein", "Small"), tr("Normal", "Normal"), tr("Groß", "Large") }, "touchSize", "1", "0.85", "1", "1.15");
         setting(tr("Deckkraft der Touch-Tasten", "Touch button visibility"), null,
-            new String[] { tr("Zart", "Faint"), tr("Leicht", "Light"), "Normal", tr("Kräftig", "Strong") }, "touchOpacity", "1", "0.35", "0.65", "1", "1.5");
+            new String[] { tr("Zart", "Faint"), tr("Leicht", "Light"), tr("Normal", "Normal"), tr("Kräftig", "Strong") }, "touchOpacity", "1", "0.35", "0.65", "1", "1.5");
         setting(tr("Dialoge automatisch überspringen", "Skip dialogue automatically"), tr("Aus: ein Knopf zum Überspringen erscheint.", "Off: a skip button appears."),
             new String[] { tr("Aus", "Off"), tr("An", "On") }, "autoSkip", "0", "0", "1");
     }

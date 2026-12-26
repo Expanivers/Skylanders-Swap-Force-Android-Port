@@ -97,14 +97,9 @@ constexpr GameLanguage kGameLanguages[] = {
 constexpr bool kAnswersLanguageScreen = true;
 
 // the language of the game: title and explanation with the buttons below them
-void game_language() {
-    const char* title = tr("Sprache des Spiels", "Game language");
-    const char* text = kAnswersLanguageScreen ? tr("Gilt ab dem n\xC3\xA4""chsten Start.", "Applies from the next start.")
-                                              : tr("Gilt ab dem n\xC3\xA4""chsten Start. Das Spiel fragt beim Start weiterhin selbst nach der Sprache; was du dort w\xC3\xA4hlst, gilt dann.",
-                                                   "Applies from the next start. The game still asks for a language when it starts; what you choose there counts.");
-    std::string v;
-    const int now = hostui::get("language", v) && !v.empty() ? atoi(v.c_str()) : 3;  // coreinit_misc.cpp: German by default
-    const int count = kAnswersLanguageScreen ? 10 : 6, columns = count > 6 ? 5 : count, rows = (count + columns - 1) / columns;
+// one of many names in rows of five; -1: nothing new chosen
+int language_grid(const char* id, const char* title, const char* text, int count, int on, const char* (*name)(int)) {
+    const int columns = count > 6 ? 5 : count, rows = (count + columns - 1) / columns;
     const ImVec2 a = ImGui::GetCursorScreenPos();
     const float w = ImGui::GetContentRegionAvail().x - 14, each = (w - 44 - 8 * (columns - 1)) / columns;
     ImDrawList* d = ImGui::GetWindowDrawList();
@@ -117,17 +112,31 @@ void game_language() {
     ImGui::Dummy(ImVec2(w, h));
     ImGui::Dummy(ImVec2(1, 6));
     const float next = ImGui::GetCursorScreenPos().y;
-    ImGui::PushID("game language");
+    int chosen = -1;
+    ImGui::PushID(id);
     for (int i = 0; i < count; i++) {
-        const GameLanguage& l = kGameLanguages[i];
         ImGui::SetCursorScreenPos(ImVec2(a.x + 22 + i % columns * (each + 8), a.y + top + i / columns * 54));
         ImGui::PushID(i);
-        if (pill("l", l.name, ImVec2(each, 46), l.code == now, IM_COL32(38, 150, 196, 255), 20) && l.code != now && !S.dragged)
-            choose_language(l.code, game_lang::kNoRegion);
+        if (pill("l", name(i), ImVec2(each, 46), i == on, IM_COL32(38, 150, 196, 255), 20) && i != on && !S.dragged) chosen = i;
         ImGui::PopID();
     }
     ImGui::PopID();
     setting_end(next);
+    return chosen;
+}
+
+void game_language() {
+    const char* title = tr("Sprache des Spiels", "Game language");
+    const char* text = kAnswersLanguageScreen ? tr("Gilt ab dem n\xC3\xA4""chsten Start.", "Applies from the next start.")
+                                              : tr("Gilt ab dem n\xC3\xA4""chsten Start. Das Spiel fragt beim Start weiterhin selbst nach der Sprache; was du dort w\xC3\xA4hlst, gilt dann.",
+                                                   "Applies from the next start. The game still asks for a language when it starts; what you choose there counts.");
+    std::string v;
+    const int now = hostui::get("language", v) && !v.empty() ? atoi(v.c_str()) : 3;  // coreinit_misc.cpp: German by default
+    const int count = kAnswersLanguageScreen ? 10 : 6;
+    int at = -1;
+    for (int i = 0; i < count; i++) if (kGameLanguages[i].code == now) at = i;
+    if (const int i = language_grid("game language", title, text, count, at, [](int k) { return kGameLanguages[k].name; }); i >= 0)
+        choose_language(kGameLanguages[i].code, game_lang::kNoRegion);
 }
 
 void page_picture() {
@@ -150,12 +159,15 @@ void page_picture() {
 }
 
 void page_display() {
-    if (int i = choice("Men\xC3\xBCsprache / Menu language", tr("Die Sprache dieser Men\xC3\xBCs.", "The language of these menus."), {"Deutsch", "English"}, lang::get(), 150); i >= 0)
+    // the English name too, for whoever ended up in a language they cannot read
+    const std::string menu = std::string(tr("Men\xC3\xBCsprache", "Menu language")) + (lang::get() == lang::kEnglish ? "" : " / Menu language");
+    if (const int i = language_grid("menu language", menu.c_str(), tr("Die Sprache dieser Men\xC3\xBCs.", "The language of these menus."), lang::kCount, lang::get(),
+                                    [](int k) { return lang::name((lang::Id)k); }); i >= 0)
         lang::save((lang::Id)i);
     game_language();
     if (int i = choice(tr("Bildformat", "Picture format"), tr("Original: 16:9 mit R\xC3\xA4ndern. Gestreckt: f\xC3\xBCllt das ganze Display, das Bild wird etwas breiter.",
                           "Original: 16:9 with borders. Stretched: fills the whole display, the picture gets a little wider."),
-                       {"Original", tr("Gestreckt", "Stretched")}, gfx::picture_stretched() ? 1 : 0, 150); i >= 0)
+                       {tr("Original", "Original"), tr("Gestreckt", "Stretched")}, gfx::picture_stretched() ? 1 : 0, 150); i >= 0)
         hostui::post([i] { gfx::set_picture_stretched(i == 1); hostui::set("stretch", i ? "1" : "0"); });
     // display_modes.h: 1 picture-in-picture, 2 automatic, 3 off, 4 GamePad only
     static const int modes[] = {3, 1, 2, 4};
@@ -189,7 +201,7 @@ void page_controls() {
     static const float op[] = {0.35f, 0.65f, 1.0f, 1.5f};
     int at = 2;
     for (int i = 0; i < 4; i++) if (std::fabs(touch_pad::opacity() - op[i]) < 0.05f) at = i;
-    if (int i = choice(tr("Touch-Tasten", "Touch buttons"), tr("Wie deutlich die Tasten auf dem Display zu sehen sind.", "How visible the on-screen buttons are."), {tr("Zart", "Faint"), tr("Leicht", "Light"), "Normal", tr("Kr\xC3\xA4""ftig", "Strong")}, at); i >= 0) {
+    if (int i = choice(tr("Touch-Tasten", "Touch buttons"), tr("Wie deutlich die Tasten auf dem Display zu sehen sind.", "How visible the on-screen buttons are."), {tr("Zart", "Faint"), tr("Leicht", "Light"), tr("Normal", "Normal"), tr("Kr\xC3\xA4""ftig", "Strong")}, at); i >= 0) {
         touch_pad::set_opacity(op[i]);
         char v[16];
         snprintf(v, sizeof v, "%g", op[i]);
@@ -197,7 +209,7 @@ void page_controls() {
     }
     static const float sz[] = {0.85f, 1.0f, 1.15f};
     int s = touch_pad::size() < 0.92f ? 0 : touch_pad::size() < 1.07f ? 1 : 2;
-    if (int i = choice(tr("Gr\xC3\xB6\xC3\x9F""e der Touch-Tasten", "Touch button size"), nullptr, {tr("Klein", "Small"), "Normal", tr("Gro\xC3\x9F", "Large")}, s); i >= 0) {
+    if (int i = choice(tr("Gr\xC3\xB6\xC3\x9F""e der Touch-Tasten", "Touch button size"), nullptr, {tr("Klein", "Small"), tr("Normal", "Normal"), tr("Gro\xC3\x9F", "Large")}, s); i >= 0) {
         touch_pad::set_size(sz[i]);
         char v[16];
         snprintf(v, sizeof v, "%g", sz[i]);

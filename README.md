@@ -15,6 +15,8 @@ copy of the game, and everything made from it (generated code, pictures, the APK
 - `wwhd/` – the original project's sources, unchanged (wwhd-recomp-mods 4a6b723, without its documentation, Android app
   and examples): `gen_swap.py` uses its recompiler, and `patch_runtime.py` starts from its runtime
 - `swap/third_party_src/` – the source archives of the libraries
+- `swap/translations/` – the menus' texts in French, Italian, Spanish, Dutch, Danish, Finnish, Norwegian and Swedish
+  (German and English are in the code); `make_texts.py` checks them
 
 No other source repository is needed.
 
