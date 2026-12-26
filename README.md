@@ -7,6 +7,56 @@ static recompilation. It is based on [wwhd-recomp-mods](https://github.com/asads
 **There is no game in this repository**: no game files, no recompiled game code, no pictures, no APK. You need your own
 copy of the game, and everything made from it (generated code, pictures, the APK) must stay with you.
 
+## Features
+
+**Skylanders without a portal**
+- An emulated Portal of Power: choose any figure from a menu with pictures, filtered by element and series. SWAP Force
+  figures can be mixed, top and bottom half on their own. Magic items, adventure packs and sidekicks work too.
+- Figures keep their level, gold and upgrades.
+- Editor for the figure on the portal: hat, gold, level, abilities, upgrade path and Soul Gem ability.
+
+**Saving**
+- Save states: four slots that keep exactly this moment and still load after the app was closed.
+- Automatic save states every 5, 10, 15 or 30 minutes of play, in a slot of their own.
+- Export and import of saved games and figures as one ZIP. Saved games and figure dumps (`.sky`, `.bin`) of Cemu can be
+  imported as well. The app makes a backup first.
+- Progress editor: story, stars, collectibles, accolades and modes one by one, or everything to 100 %.
+
+**Less waiting**
+- Quick start past the logos and films, with the language already chosen.
+- Skip button for dialogues, cutscenes and films, or skipping by itself.
+- Straight to Woodburrow, past the tutorial.
+
+**Cheats** (all off by default)
+- Invincible: your Skylanders lose no health.
+- Revive all Skylanders that are exhausted in this level.
+- Elemental gates open for any Skylander.
+- SWAP zones with any Skylander: the right figure steps in for the zone, afterwards yours comes back.
+
+**Picture**
+- 720p, 1080p, 1440p or 4K; 30 or 60 frames per second; even frame pacing for 90 and 120 Hz displays.
+- Anti-aliasing, 16x anisotropic filtering, original 16:9 or stretched to the whole display.
+- The GamePad screen in a corner, automatic, on its own or off.
+- Display of frame rate, temperature and load; other Adreno drivers can be installed.
+
+**Controls**
+- Touch buttons with adjustable size and visibility.
+- Bluetooth and USB controllers with free button mapping, stick dead zone and vibration.
+
+**Setup and languages**
+- Guided setup on the first start. It takes the game from a folder or unpacks a `.wua` of Cemu by itself.
+- Menus and setup in German, English, French, Italian, Spanish, Dutch, Danish, Finnish, Norwegian and Swedish; the game's
+  own language is chosen separately.
+
+### Limits
+
+- Only the EU version with update 16. Android: arm64, Android 13 or newer, Vulkan 1.3. Tested on one phone, a Galaxy S26
+  Ultra; at 60 frames per second it gets warm after some minutes and slows down.
+- Two players have not been tested.
+- Only some kinds of SWAP zones have been tested with the cheat, and a few dialogues cannot be skipped.
+- The translations apart from German and English have not been proofread. Corrections are welcome
+  (`swap/translations/`).
+
 ## What is in it
 
 - `swap/` – the runtime (Cafe OS layer, GX2 on Vulkan, menus) and the Android app
@@ -31,9 +81,7 @@ The scripts expect everything in `C:\SwapPort`.
 4. Needed: Visual Studio 2022 build tools, LLVM, CMake, Ninja, JDK 17, Android SDK 36 with NDK 30.0.16248370
 5. `tools\phone_build.ps1 -NoInstall` builds the APK (Gradle fetches the Android build tools from Google)
 
-On the first start the app asks for the language, the game files (a folder, or a `.wua` of Cemu with the game and its
-update, which it unpacks itself), the picture and the controls. Saved games and figures
-can be exported and imported under System > Backup, also from Cemu.
+On the first start the app guides through its setup.
 
 ## Licence
 
