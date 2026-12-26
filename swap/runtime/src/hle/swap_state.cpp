@@ -20,6 +20,7 @@
 #include <lz4.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -33,6 +34,7 @@
 #include <mutex>
 #include <random>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #include "../overlay/lang.h"
@@ -45,6 +47,11 @@
 #include "zone_cheat.h"
 #include "dialog_skip.h"
 #include "../input.h"
+#ifdef __ANDROID__
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 
 namespace render { uint64_t frame_count(); }
 namespace ss { extern uint32_t (*snap_reader)(uint32_t); }  // savestate.cpp: memory of the state being checked
@@ -63,6 +70,7 @@ bool mem_ss_check(ss::Reader r, std::string& why);
 void mem_ss_load(ss::Reader& r);
 void fs_ss_save(ss::Writer& w);
 void fs_ss_load(ss::Reader& r);
+bool swap_threads_saving();
 bool swap_fs_writing();  // fs.cpp: a file is open for writing
 void ax_ss_save(ss::Writer& w);
 bool ax_ss_check(ss::Reader r, std::string& why);
@@ -104,6 +112,7 @@ struct Image {
     Header h{};
     std::vector<uint8_t> sections;  // kSections times {u64 size, bytes}
     std::vector<Block> blocks;      // by address
+    std::vector<size_t> loose;      // blocks only copied while the game stood still: pack_loose() before writing
     int slot = 0;
     size_t bytes() const {
         size_t n = sizeof h + sections.size() + blocks.size() * sizeof(BlockRec);
@@ -161,7 +170,9 @@ void say(const std::string& s, bool log = true) {
 }
 std::string slot_name(int slot) { return slot == swap_state::kAuto ? lang::tr("Automatisch", "Automatic") : lang::tr("Platz ", "Slot ") + std::to_string(slot); }
 std::atomic<bool> g_auto_run{false};  // the save being made was not asked for: only its success is shown
+void drop_prepared();
 void finish(const std::string& s, bool good = false) {
+    drop_prepared();
     if (g_auto_run.exchange(false) && !good) LOG("[state] %s", s.c_str());
     else say(s);
     g_attempts = 0;
@@ -187,10 +198,13 @@ bool all_zero(const uint8_t* p, size_t n) {  // n: a multiple of 8
 }
 
 // fn(index) for 0..n-1 on several host threads; false if one failed
-bool parallel(size_t n, const std::function<bool(size_t, std::vector<uint8_t>&)>& fn) {
+bool parallel(size_t n, const std::function<bool(size_t, std::vector<uint8_t>&)>& fn, unsigned threads = 8, bool background = false) {
     std::atomic<size_t> next{0};
     std::atomic<bool> ok{true};
     auto work = [&] {
+#ifdef __ANDROID__
+        if (background) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
+#endif
         try {
             std::vector<uint8_t> scratch(LZ4_COMPRESSBOUND(kBlock));
             for (size_t i; ok && (i = next++) < n;)
@@ -199,7 +213,7 @@ bool parallel(size_t n, const std::function<bool(size_t, std::vector<uint8_t>&)>
     };
     std::vector<std::thread> pool;
     try {
-        for (unsigned t = std::clamp(std::thread::hardware_concurrency(), 1u, 8u); t > 1; t--) pool.emplace_back(work);
+        for (unsigned t = std::clamp(std::thread::hardware_concurrency(), 1u, threads); t > 1; t--) pool.emplace_back(work);
     } catch (const std::exception&) {}
     work();
     for (std::thread& t : pool) t.join();
@@ -263,20 +277,109 @@ std::vector<Block> layout() {
     return v;
 }
 
+void pack(Block& b, const uint8_t* p, std::vector<uint8_t>& scratch) {
+    const int n = LZ4_compress_default((const char*)p, (char*)scratch.data(), (int)b.r.raw, (int)scratch.size());
+    const bool stored = n <= 0 || (uint32_t)n >= b.r.raw;
+    b.r.packed = stored ? b.r.raw : (uint32_t)n;
+    b.data.reset(new uint8_t[b.r.packed]);
+    memcpy(b.data.get(), stored ? p : scratch.data(), b.r.packed);
+    b.r.hash = hash(b.data.get(), b.r.packed);
+}
+
+// Automatic states: the memory is packed while the game goes on. Then the game only has to stop for comparing it and
+// for packing what has changed since. Every block is copied first: its fingerprint is that of the bytes packed.
+struct Prepared {
+    std::unordered_map<uint32_t, std::pair<uint64_t, Block>> blocks;  // by address: fingerprint of the raw bytes, block
+};
+std::shared_ptr<Prepared> g_prepared;        // main guest thread takes it when g_preparing is 2
+Clock::time_point g_prepared_at{};
+std::atomic<int> g_preparing{0};             // 0 no, 1 at work, 2 done
+size_t g_reused = 0, g_packed_now = 0;       // of the last capture, for the log
+
+uint64_t fingerprint(const uint8_t* p, size_t n) {  // n: a multiple of 32
+    uint64_t h[4] = {0x9E3779B97F4A7C15ull, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull, 0xD6E8FEB86659FD93ull};
+    for (size_t i = 0; i < n; i += 32) {
+        uint64_t v[4];
+        memcpy(v, p + i, 32);
+        for (int k = 0; k < 4; k++) { h[k] = (h[k] ^ v[k]) * 0xFF51AFD7ED558CCDull; h[k] ^= h[k] >> 32; }
+    }
+    return hash(h, sizeof h);
+}
+
+// finish() runs on the writing thread after a save that worked, and on the main guest thread otherwise; g_save is 0 by then
+void drop_prepared() {
+    if (g_preparing != 2) return;
+    g_prepared.reset();
+    g_preparing = 0;
+}
+
+void prepare() {
+    g_preparing = 1;
+    std::thread([] {
+        const auto t = Clock::now();
+        auto pre = std::make_shared<Prepared>();
+        std::vector<Block> v = layout();
+        std::vector<uint64_t> prints(v.size());
+        const bool ok = parallel(v.size(), [&](size_t i, std::vector<uint8_t>& scratch) {
+            thread_local std::vector<uint8_t> copy;
+            copy.resize(kBlock);
+            memcpy(copy.data(), mem::ptr(v[i].r.addr), v[i].r.raw);
+            if (all_zero(copy.data(), v[i].r.raw)) return true;
+            prints[i] = fingerprint(copy.data(), v[i].r.raw);
+            pack(v[i], copy.data(), scratch);
+            return true;
+        }, 3, true);
+        if (ok)
+            for (size_t i = 0; i < v.size(); i++)
+                if (v[i].r.packed) pre->blocks.emplace(v[i].r.addr, std::make_pair(prints[i], std::move(v[i])));
+        LOG("[state] prepared %zu blocks in %.0f ms", pre->blocks.size(), ms_since(t));
+        g_prepared = std::move(pre);
+        g_prepared_at = t;
+        g_preparing = 2;
+    }).detach();
+}
+
+constexpr size_t kLoose = 160;  // MB at most that wait unpacked for the writing thread
+bool pack_loose(Image& im) {
+    return parallel(im.loose.size(), [&](size_t i, std::vector<uint8_t>& scratch) {
+        Block& b = im.blocks[im.loose[i]];
+        const std::unique_ptr<uint8_t[]> raw = std::move(b.data);
+        pack(b, raw.get(), scratch);
+        return true;
+    }, 3, true);
+}
+
 bool capture(Image& im) {
     im.blocks = layout();
-    return parallel(im.blocks.size(), [&](size_t i, std::vector<uint8_t>& scratch) {
+    std::atomic<size_t> reused{0}, packed{0};
+    std::array<size_t, kLoose> loose{};
+    Prepared* pre = g_prepared.get();
+    const bool ok = parallel(im.blocks.size(), [&](size_t i, std::vector<uint8_t>& scratch) {
         Block& b = im.blocks[i];
         const uint8_t* p = mem::ptr(b.r.addr);
         if (all_zero(p, b.r.raw)) return true;
-        const int n = LZ4_compress_default((const char*)p, (char*)scratch.data(), (int)b.r.raw, (int)scratch.size());
-        const bool stored = n <= 0 || (uint32_t)n >= b.r.raw;
-        b.r.packed = stored ? b.r.raw : (uint32_t)n;
-        b.data.reset(new uint8_t[b.r.packed]);
-        memcpy(b.data.get(), stored ? p : scratch.data(), b.r.packed);
-        b.r.hash = hash(b.data.get(), b.r.packed);
+        if (pre)
+            if (auto it = pre->blocks.find(b.r.addr); it != pre->blocks.end() && it->second.second.r.raw == b.r.raw &&
+                it->second.first == fingerprint(p, b.r.raw)) {
+                b = std::move(it->second.second);
+                reused++;
+                return true;
+            }
+        const size_t k = packed++;
+        if (pre && k < kLoose) {  // a copy is enough for now, the game goes on sooner
+            b.data.reset(new uint8_t[b.r.raw]);
+            memcpy(b.data.get(), p, b.r.raw);
+            b.r.packed = b.r.raw;
+            loose[k] = i;
+        } else {
+            pack(b, p, scratch);
+        }
         return true;
     });
+    if (pre) im.loose.assign(loose.begin(), loose.begin() + std::min<size_t>(packed, kLoose));
+    g_reused = reused;
+    g_packed_now = packed;
+    return ok;
 }
 
 bool unpack(const Block& b, uint8_t* out) {
@@ -467,7 +570,7 @@ bool quiet(std::string& why, bool drained = false) {
 std::shared_ptr<Image> try_save(int slot, const Zone& z, std::string& why, bool& give_up) {
     Freeze fr(1, 8);
     if (!fr.ok) { why = "busy:" + fr.busy; return nullptr; }
-    if (!quiet(why, g_attempts < 20)) return nullptr;
+    if (!quiet(why, g_attempts < (slot == swap_state::kAuto ? 3 : 20))) return nullptr;
     gx2_ss_drain();
     ss::Writer w[kSections];
     if (!threads_ss_save(w[kThreads], why)) return nullptr;
@@ -498,6 +601,7 @@ std::shared_ptr<Image> try_save(int slot, const Zone& z, std::string& why, bool&
 }
 
 void do_save(Cpu* c, int slot) {
+    if (slot == swap_state::kAuto && g_preparing == 1) return;  // before every way out: finish() drops what was prepared
     const Zone z = zone(c);
     if (!z.loaded) { g_save = 0; finish(slot_name(slot) + lang::tr(": w\xC3\xA4hrend des Ladens nicht m\xC3\xB6glich", ": not possible while loading")); return; }
     if (is_menu(z.name)) { g_save = 0; finish(slot_name(slot) + lang::tr(": geht nur in einem Level oder in der Stadt", ": only possible in a level or in the town")); return; }
@@ -506,30 +610,40 @@ void do_save(Cpu* c, int slot) {
         finish(slot_name(slot) + lang::tr(": zu wenig Arbeitsspeicher frei", ": not enough free memory"));
         return;
     }
+    // Every try stops the game for some milliseconds. While the game saves itself (up to some seconds) none can work, so
+    // nothing is tried; and an automatic state, which nobody waits for, makes a pause after a few tries.
+    const bool automatic = slot == swap_state::kAuto;
+    static int waited = 0, pause = 0;
+    if ((swap_threads_saving() || swap_fs_writing()) && ++waited < 600) return;
+    if (automatic && g_preparing == 0) { prepare(); return; }
+    if (automatic && pause > 0) { pause--; return; }
+    if (automatic && ms_since(g_prepared_at) > 3000) { drop_prepared(); prepare(); return; }  // too much has changed since
     std::string why;
     bool give_up = false;
     std::shared_ptr<Image> im;
     // the main thread stays here meanwhile, so that the others finish what they were given (as in do_load)
-    for (int i = 0; i < 12 && !im && !give_up; i++) {
+    for (int i = 0; i < (automatic ? 8 : 12) && !im && !give_up; i++) {
         std::this_thread::sleep_for(std::chrono::milliseconds(4));
         why.clear();
         im = try_save(slot, z, why, give_up);
     }
     if (!im) {
         // the game is saving itself: that ends, wait up to about 20 s
-        if (!give_up && ++g_attempts < (why.find("is at work") != std::string::npos ? 400 : kAttempts)) return;
+        if (!give_up && ++g_attempts < (automatic ? 12 : why.find("is at work") != std::string::npos ? 400 : kAttempts)) { pause = automatic ? 25 : 0; return; }
+        waited = pause = 0;
         LOG("[state] slot %d not saved: %s", slot, why.c_str());
         g_save = 0;
         finish(slot_name(slot) + lang::tr(": nicht gespeichert, das Spiel war gerade besch\xC3\xA4" "ftigt", ": not saved, the game was busy"));
         return;
     }
-    LOG("[state] slot %d: %s, %.0f MB, game stopped for %.0f ms, attempt %d", slot, z.name.c_str(), im->bytes() / 1048576.0, g_frozen_ms,
-        g_attempts + 1);
+    waited = pause = 0;
+    LOG("[state] slot %d: %s, %.0f MB, game stopped for %.0f ms, attempt %d, %zu blocks prepared, %zu new", slot, z.name.c_str(),
+        im->bytes() / 1048576.0, g_frozen_ms, g_attempts + 1, g_reused, g_packed_now);
     g_save = 0;
     std::thread([im] {  // g_busy stays set until the file is there
         const auto t = Clock::now();
         std::string why;
-        const bool ok = write_image(*im, why);
+        const bool ok = (pack_loose(*im) || (why = "out of memory", false)) && write_image(*im, why);
         if (ok) {
             std::lock_guard<std::mutex> lk(g_m);
             g_info[im->slot] = describe(im->h, im->bytes());

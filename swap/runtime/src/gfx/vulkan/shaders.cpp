@@ -27,6 +27,11 @@
 #include <chrono>
 #include <mutex>
 #include <future>
+#ifdef __ANDROID__
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 #include <unordered_map>
 
 LatteDecompilerShader* FinishDecompiledShader(LatteDecompilerOutput_t& output);
@@ -891,7 +896,7 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         stats.spirvCompileNs+=std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now()-compileStart).count();
         if(shader->glsl.size()<=maxSourceBytes &&
-           cache_spirv_valid(shader->spirv) && diskShaders.size()<maxCacheEntries) {
+           cache_spirv_valid(shader->spirv) && cached==diskShaders.end() && diskShaders.size()<maxCacheEntries) {
             size_t oldBytes=cached==diskShaders.end() ? 0 :
                 20+cached->second.source.size()+cached->second.words.size()*4;
             size_t newBytes=20+shader->glsl.size()+shader->spirv.size()*4;
@@ -927,14 +932,14 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
 }
 
 namespace {
-using DiskSnapshot = std::vector<std::pair<uint64_t,DiskShader>>;
+using DiskSnapshot = std::vector<std::pair<uint64_t,const DiskShader*>>;  // entries stay where they are and never change
 struct DiskSaveResult { uint64_t revision=0, bytes=0, ns=0; bool saved=false; };
 std::future<DiskSaveResult> diskSaveJob;
 DiskSnapshot snapshot_disk_shaders() {
     auto start=std::chrono::steady_clock::now();
     DiskSnapshot snapshot;
     snapshot.reserve(diskShaders.size());
-    for(const auto& entry:diskShaders) snapshot.push_back(entry);
+    for(const auto& entry:diskShaders) snapshot.emplace_back(entry.first,&entry.second);
     stats.diskSnapshotNs+=std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now()-start).count();
     return snapshot;
@@ -953,13 +958,18 @@ DiskSaveResult write_shader_snapshot(DiskSnapshot snapshot,std::string path,uint
     try {
         std::vector<uint8_t> payload;
         size_t expected=0;
-        for(const auto& [key,entry]:snapshot) {
+#ifdef __ANDROID__
+        setpriority(PRIO_PROCESS,(id_t)syscall(SYS_gettid),10);
+#endif
+        for(const auto& [key,pointer]:snapshot) {
+            const DiskShader& entry=*pointer;
             size_t bytes=20+entry.source.size()+entry.words.size()*4;
             if(bytes>maxCacheBytes-40-expected) return finish();
             expected+=bytes;
         }
         payload.reserve(expected);
-        for(const auto& [key,entry]:snapshot) {
+        for(const auto& [key,pointer]:snapshot) {
+            const DiskShader& entry=*pointer;
             cache_put(payload,key,8); cache_put(payload,entry.vertex,4);
             cache_put(payload,entry.source.size(),4); cache_put(payload,entry.words.size(),4);
             payload.insert(payload.end(),entry.source.begin(),entry.source.end());

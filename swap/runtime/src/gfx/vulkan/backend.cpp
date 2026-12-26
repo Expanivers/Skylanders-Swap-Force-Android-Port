@@ -40,6 +40,11 @@
 #include "write_watch.h"
 #include "swap_options.h"
 #include <deque>
+#ifdef __ANDROID__
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 #include <algorithm>
 #include <functional>
 #include <array>
@@ -229,15 +234,26 @@ struct PipelineCacheWriteResult {
   std::string error;
 };
 std::future<PipelineCacheWriteResult> pipelineCacheWrite;
-// File work owns immutable bytes and a copied path. It never accesses Vulkan
-// objects, renderer state, or render-thread logging.
-PipelineCacheWriteResult write_pipeline_cache(std::vector<uint8_t> bytes,
+// The worker reads the driver's cache itself (vkGetPipelineCacheData may run beside pipeline creation): several MB,
+// which used to stop the render thread. No renderer state or render-thread logging here.
+PipelineCacheWriteResult write_pipeline_cache(VkDevice device, VkPipelineCache cache,
                                               std::string path,
                                               uint64_t revision,
                                               uint64_t changedFrame) {
   PipelineCacheWriteResult result;
-  result.revision=revision;result.changedFrame=changedFrame;result.size=bytes.size();
+  result.revision=revision;result.changedFrame=changedFrame;
   auto start=std::chrono::steady_clock::now();
+#ifdef __ANDROID__
+  setpriority(PRIO_PROCESS,(id_t)syscall(SYS_gettid),10);
+#endif
+  size_t size=0;
+  if (vkGetPipelineCacheData(device,cache,&size,nullptr)!=VK_SUCCESS ||
+      size<16+VK_UUID_SIZE || size>maxPipelineCacheBytes) return result;
+  std::vector<uint8_t> bytes(size);
+  if (vkGetPipelineCacheData(device,cache,&size,bytes.data())!=VK_SUCCESS) return result;
+  bytes.resize(size);
+  if (!compatible_pipeline_cache(bytes)) return result;
+  result.size=size;
   std::string temporary;
   try {
     auto wrapper=pipeline_cache_wrapper(bytes);
@@ -281,23 +297,14 @@ void poll_pipeline_cache_write(bool wait) {
   if (result.written && perf_enabled())
     LOG("[vulkan cache] persisted %zu payload bytes in %.2f ms (checksum %.2f ms)",
         result.size,result.elapsedMs,result.checksumMs);
-  else if (!result.written)
+  else if (!result.written && !result.error.empty())
     LOG("[vulkan cache] save skipped: %s",result.error.c_str());
 }
 void start_pipeline_cache_write() {
   if (pipelineCacheWrite.valid() || !R.pipelineCache ||
       !R.pipelineCacheDirty || pipelineCachePath.empty()) return;
-  // This is the only Vulkan cache read, serialized with pipeline creation on
-  // the render thread. Worker serialization/checksum never holds that thread.
-  size_t size=0;
-  if (vkGetPipelineCacheData(R.device,R.pipelineCache,&size,nullptr)!=VK_SUCCESS ||
-      size<16+VK_UUID_SIZE || size>maxPipelineCacheBytes) return;
-  std::vector<uint8_t> bytes(size);
-  if (vkGetPipelineCacheData(R.device,R.pipelineCache,&size,bytes.data())!=VK_SUCCESS) return;
-  bytes.resize(size);
-  if (!compatible_pipeline_cache(bytes)) return;
   pipelineCacheWrite=std::async(std::launch::async,write_pipeline_cache,
-      std::move(bytes),pipelineCachePath,R.pipelineCreates,R.pipelineCacheChangedFrame);
+      R.device,R.pipelineCache,pipelineCachePath,R.pipelineCreates,R.pipelineCacheChangedFrame);
 }
 void checkpoint_pipeline_cache() try {
   poll_pipeline_cache_write(false);
@@ -461,25 +468,25 @@ UploadSlice allocate_upload(VkDeviceSize size, VkDeviceSize alignment) {
   return slice(R.uploadBlocks.back());
 }
 void defer_buffer(Buffer b) { R.garbageBuffers.push_back(b); }
-// WWHD_HITCH_LOG=1: every picture that came more than 6 ms off its time, and what the render thread did meanwhile
+// Pictures that came clearly too late, and what the render thread did meanwhile (idle: it waited for the game).
+// WWHD_HITCH_LOG=1: every picture that was more than 6 ms off its time
 uint64_t hitchUploadNs = 0, hitchUploadBytes = 0;
 static void hitch_log(uint64_t cachesNs, uint64_t evictNs) {
-  static const bool on = getenv("WWHD_HITCH_LOG") != nullptr;
-  if (!on) return;
+  static const bool all = getenv("WWHD_HITCH_LOG") != nullptr;
   static uint64_t last = 0, pipes = 0, pipeNs = 0, up = 0, upB = 0, idle = 0, frames = 0, off = 0;
   static vk::ShaderStats sh;
   const uint64_t t = rprof::now_ns();
   const vk::ShaderStats s = vk::shader_stats();
   const double ms = last ? (t - last) / 1e6 : 0, want = gx2::picture_interval_ns() / 1e6;
   ++frames;
-  if (last && std::fabs(ms - want) > 6) {
+  if (last && (all ? std::fabs(ms - want) > 6 : ms - want > 25)) {
     ++off;
     LOG("[hitch] frame %llu: %.1f ms (idle %.1f, %llu pipelines %.1f, %llu shaders %.1f, textures %.1f ms %.1f MB, caches %.1f, evict %.1f)",
         (unsigned long long)R.frame, ms, (gx2::g_render_idle_ns - idle) / 1e6, (unsigned long long)(R.pipelineCreates - pipes),
         (R.pipelineCreateNs - pipeNs) / 1e6, (unsigned long long)(s.compiles - sh.compiles), (s.compileNs - sh.compileNs) / 1e6,
         (hitchUploadNs - up) / 1e6, (hitchUploadBytes - upB) / 1048576.0, cachesNs / 1e6, evictNs / 1e6);
   }
-  if (frames % 600 == 0) { LOG("[hitch] %llu of the last 600 pictures were off", (unsigned long long)off); off = 0; }
+  if (all && frames % 600 == 0) { LOG("[hitch] %llu of the last 600 pictures were off", (unsigned long long)off); off = 0; }
   last = t; pipes = R.pipelineCreates; pipeNs = R.pipelineCreateNs; up = hitchUploadNs; upB = hitchUploadBytes; idle = gx2::g_render_idle_ns; sh = s;
 }
 void defer_surface_image(VkImage image, VkDeviceMemory memory,

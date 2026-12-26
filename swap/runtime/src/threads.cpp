@@ -1929,6 +1929,16 @@ HLE(coreinit, OSSignalCond) {
 // ---- save states (hle/swap_state.cpp), all threads parked
 // a service thread that waits inside a callback looks parked, but its host stack is not idle
 // drained: the drawing thread has to be done with all pictures (it waits for the next one)
+// the game saves or loads a figure's moment right now (asked without stopping it)
+bool swap_threads_saving() {
+    std::lock_guard<std::mutex> lk(g_threads_mutex);
+    for (auto& [g, t] : g_threads) {
+        if (t->service || !t->started || t->exited) continue;
+        const std::string n = threads::thread_name(t);
+        if (n.rfind("SL_", 0) == 0 || n.rfind("MagicMoment", 0) == 0) return true;
+    }
+    return false;
+}
 bool swap_threads_idle(std::string& why, bool drained) {
     std::lock_guard<std::mutex> lk(g_threads_mutex);
     for (auto& [g, t] : g_threads)

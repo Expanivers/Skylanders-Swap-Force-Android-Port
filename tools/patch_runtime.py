@@ -578,6 +578,16 @@ HLE(coreinit, OSSignalCond) {
 // ---- save states (hle/swap_state.cpp), all threads parked
 // a service thread that waits inside a callback looks parked, but its host stack is not idle
 // drained: the drawing thread has to be done with all pictures (it waits for the next one)
+// the game saves or loads a figure's moment right now (asked without stopping it)
+bool swap_threads_saving() {
+    std::lock_guard<std::mutex> lk(g_threads_mutex);
+    for (auto& [g, t] : g_threads) {
+        if (t->service || !t->started || t->exited) continue;
+        const std::string n = threads::thread_name(t);
+        if (n.rfind("SL_", 0) == 0 || n.rfind("MagicMoment", 0) == 0) return true;
+    }
+    return false;
+}
 bool swap_threads_idle(std::string& why, bool drained) {
     std::lock_guard<std::mutex> lk(g_threads_mutex);
     for (auto& [g, t] : g_threads)
@@ -1561,7 +1571,21 @@ patch(R + "gfx/vulkan/draw.cpp",
        "  auto &p = pipeline(r, vs, ps, fs, topology, colors, depth);\n"))
 
 # debug: WWHD_DUMP_GLSL=<existing folder> writes every translated shader
+# The caches are written two seconds after every new shader. The render thread used to copy all of them for that: a
+# small hitch each time. The shaders' entries never change, so pointers do; the driver's cache is read by the worker.
 patch(R + "gfx/vulkan/shaders.cpp",
+      ("using DiskSnapshot = std::vector<std::pair<uint64_t,DiskShader>>;\n",
+       "using DiskSnapshot = std::vector<std::pair<uint64_t,const DiskShader*>>;  // entries stay where they are and never change\n"),
+      ("    for(const auto& entry:diskShaders) snapshot.push_back(entry);\n",
+       "    for(const auto& entry:diskShaders) snapshot.emplace_back(entry.first,&entry.second);\n"),
+      ("           cache_spirv_valid(shader->spirv) && diskShaders.size()<maxCacheEntries) {\n",
+       "           cache_spirv_valid(shader->spirv) && cached==diskShaders.end() && diskShaders.size()<maxCacheEntries) {\n"),
+      ("        for(const auto& [key,entry]:snapshot) {\n            size_t bytes=20+",
+       "#ifdef __ANDROID__\n        setpriority(PRIO_PROCESS,(id_t)syscall(SYS_gettid),10);\n#endif\n"
+       "        for(const auto& [key,pointer]:snapshot) {\n            const DiskShader& entry=*pointer;\n            size_t bytes=20+"),
+      ("        for(const auto& [key,entry]:snapshot) {\n            cache_put(payload,key,8);",
+       "        for(const auto& [key,pointer]:snapshot) {\n            const DiskShader& entry=*pointer;\n            cache_put(payload,key,8);"),
+      ("#include <future>\n", "#include <future>\n#ifdef __ANDROID__\n#include <sys/resource.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n#endif\n"),
       ("    if(packReplacement && mods::cemu::has_shaders()) {\n        auto packAux",
        "    if (const char* dir = getenv(\"WWHD_DUMP_GLSL\")) {\n"
        "        static int serial = 0;\n"
@@ -1593,25 +1617,25 @@ patch(R + "gfx/vulkan/buffer_cache.cpp",
 # window titles
 for p, old in ((R + "gfx/vulkan/backend.cpp", '"Wind Waker HD — Vulkan"'),):
     patch(p, ("void defer_buffer(Buffer b) { R.garbageBuffers.push_back(b); }\n", r"""void defer_buffer(Buffer b) { R.garbageBuffers.push_back(b); }
-// WWHD_HITCH_LOG=1: every picture that came more than 6 ms off its time, and what the render thread did meanwhile
+// Pictures that came clearly too late, and what the render thread did meanwhile (idle: it waited for the game).
+// WWHD_HITCH_LOG=1: every picture that was more than 6 ms off its time
 uint64_t hitchUploadNs = 0, hitchUploadBytes = 0;
 static void hitch_log(uint64_t cachesNs, uint64_t evictNs) {
-  static const bool on = getenv("WWHD_HITCH_LOG") != nullptr;
-  if (!on) return;
+  static const bool all = getenv("WWHD_HITCH_LOG") != nullptr;
   static uint64_t last = 0, pipes = 0, pipeNs = 0, up = 0, upB = 0, idle = 0, frames = 0, off = 0;
   static vk::ShaderStats sh;
   const uint64_t t = rprof::now_ns();
   const vk::ShaderStats s = vk::shader_stats();
   const double ms = last ? (t - last) / 1e6 : 0, want = gx2::picture_interval_ns() / 1e6;
   ++frames;
-  if (last && std::fabs(ms - want) > 6) {
+  if (last && (all ? std::fabs(ms - want) > 6 : ms - want > 25)) {
     ++off;
     LOG("[hitch] frame %llu: %.1f ms (idle %.1f, %llu pipelines %.1f, %llu shaders %.1f, textures %.1f ms %.1f MB, caches %.1f, evict %.1f)",
         (unsigned long long)R.frame, ms, (gx2::g_render_idle_ns - idle) / 1e6, (unsigned long long)(R.pipelineCreates - pipes),
         (R.pipelineCreateNs - pipeNs) / 1e6, (unsigned long long)(s.compiles - sh.compiles), (s.compileNs - sh.compileNs) / 1e6,
         (hitchUploadNs - up) / 1e6, (hitchUploadBytes - upB) / 1048576.0, cachesNs / 1e6, evictNs / 1e6);
   }
-  if (frames % 600 == 0) { LOG("[hitch] %llu of the last 600 pictures were off", (unsigned long long)off); off = 0; }
+  if (all && frames % 600 == 0) { LOG("[hitch] %llu of the last 600 pictures were off", (unsigned long long)off); off = 0; }
   last = t; pipes = R.pipelineCreates; pipeNs = R.pipelineCreateNs; up = hitchUploadNs; upB = hitchUploadBytes; idle = gx2::g_render_idle_ns; sh = s;
 }
 """),
@@ -1640,7 +1664,7 @@ static void hitch_log(uint64_t cachesNs, uint64_t evictNs) {
            "    if (held.size() > keep) { slot.garbageBuffers = std::move(held.front()); held.pop_front(); }\n"
            "  }\n"
            "  for (auto b : slot.garbageBuffers) {\n"),
-          ('#include "write_watch.h"\n', '#include "write_watch.h"\n#include "swap_options.h"\n#include <deque>\n'),
+          ('#include "write_watch.h"\n', '#include "write_watch.h"\n#include "swap_options.h"\n#include <deque>\n#ifdef __ANDROID__\n#include <sys/resource.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n#endif\n'),
           ("  Buffer b;\n  b.size = std::max<VkDeviceSize>(size, 16);\n",
               "#if defined(__ANDROID__) && defined(__x86_64__)\n"
               "  // Android emulator: the guest's mapping is cached while the host GPU reads uncached memory past the\n"
@@ -1663,6 +1687,32 @@ static void hitch_log(uint64_t cachesNs, uint64_t evictNs) {
           ("  checkpoint_pipeline_cache();\n  vk::checkpoint_shader_cache(R.frame);\n  latch_res_scale();\n",
            "  const uint64_t hitchCaches = rprof::now_ns();\n  checkpoint_pipeline_cache();\n  vk::checkpoint_shader_cache(R.frame);\n"
            "  const uint64_t hitchEvict = rprof::now_ns();\n  latch_res_scale();\n  hitch_log(hitchEvict - hitchCaches, rprof::now_ns() - hitchEvict);\n"),
+          ("PipelineCacheWriteResult write_pipeline_cache(std::vector<uint8_t> bytes,\n",
+           "PipelineCacheWriteResult write_pipeline_cache(VkDevice device, VkPipelineCache cache,\n"),
+          ("// File work owns immutable bytes and a copied path. It never accesses Vulkan\n// objects, renderer state, or render-thread logging.\n",
+           "// The worker reads the driver's cache itself (vkGetPipelineCacheData may run beside pipeline creation): several MB,\n"
+           "// which used to stop the render thread. No renderer state or render-thread logging here.\n"),
+          ("  result.revision=revision;result.changedFrame=changedFrame;result.size=bytes.size();\n  auto start=std::chrono::steady_clock::now();\n",
+           "  result.revision=revision;result.changedFrame=changedFrame;\n  auto start=std::chrono::steady_clock::now();\n"
+           "#ifdef __ANDROID__\n  setpriority(PRIO_PROCESS,(id_t)syscall(SYS_gettid),10);\n#endif\n"
+           "  size_t size=0;\n"
+           "  if (vkGetPipelineCacheData(device,cache,&size,nullptr)!=VK_SUCCESS ||\n"
+           "      size<16+VK_UUID_SIZE || size>maxPipelineCacheBytes) return result;\n"
+           "  std::vector<uint8_t> bytes(size);\n"
+           "  if (vkGetPipelineCacheData(device,cache,&size,bytes.data())!=VK_SUCCESS) return result;\n"
+           "  bytes.resize(size);\n  if (!compatible_pipeline_cache(bytes)) return result;\n  result.size=size;\n"),
+          ("  else if (!result.written)\n    LOG(\"[vulkan cache] save skipped", "  else if (!result.written && !result.error.empty())\n    LOG(\"[vulkan cache] save skipped"),
+          ("""  // This is the only Vulkan cache read, serialized with pipeline creation on
+  // the render thread. Worker serialization/checksum never holds that thread.
+  size_t size=0;
+  if (vkGetPipelineCacheData(R.device,R.pipelineCache,&size,nullptr)!=VK_SUCCESS ||
+      size<16+VK_UUID_SIZE || size>maxPipelineCacheBytes) return;
+  std::vector<uint8_t> bytes(size);
+  if (vkGetPipelineCacheData(R.device,R.pipelineCache,&size,bytes.data())!=VK_SUCCESS) return;
+  bytes.resize(size);
+  if (!compatible_pipeline_cache(bytes)) return;
+""", ""),
+          ("      std::move(bytes),pipelineCachePath,", "      R.device,R.pipelineCache,pipelineCachePath,"),
           ("void save_renderer_caches() {\n", r"""void save_renderer_caches() {
 """),
           (old, '"Skylanders SWAP Force"'), ('"The Legend of Zelda: The Wind Waker HD (Vulkan) — ', '"Skylanders SWAP Force — '),
