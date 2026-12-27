@@ -3,6 +3,7 @@
 #ifdef __ANDROID__
 #include <android/performance_hint.h>
 #include <android/thermal.h>
+#include <pthread.h>
 #include <sched.h>
 #include <time.h>
 #include <unistd.h>
@@ -25,6 +26,8 @@ namespace {
 std::mutex g_mu;
 std::vector<int32_t> g_tids;
 bool g_changed = false;
+struct WorkClock { clockid_t id; int64_t last; };
+std::vector<WorkClock> g_clocks;  // CPU time of each of these threads
 APerformanceHintSession* g_session = nullptr;
 int64_t g_target = 0;
 // the 60 fps choice, and the mode adapt_60 last set (-1: none yet); another mode than that one was
@@ -47,6 +50,41 @@ void set_mode_auto(int mode) {
 bool enabled() {
     static const bool on = [] { const char* e = getenv("WWHD_PERF_HINT"); return !e || atoi(e) != 0; }();
     return on;
+}
+
+// WWHD_PERF_HINT=1: report the frame interval, as before 27 December 2026. Always on budget, so the system never learned
+// how little work a frame is and kept the clocks up (2.5 GHz at 40 % load on a Snapdragon 8 Elite Gen 5): heat for nothing.
+bool report_interval() {
+    static const bool on = [] { const char* e = getenv("WWHD_PERF_HINT"); return e && atoi(e) == 1; }();
+    return on;
+}
+int64_t clock_ns(clockid_t id) {
+    timespec t{};
+    return clock_gettime(id, &t) ? 0 : int64_t(t.tv_sec) * 1'000'000'000 + t.tv_nsec;
+}
+// What the frame cost: the busiest thread's CPU time, with room for the part that waits (GPU, other threads). A late frame
+// counts in full and makes the room larger for a while, so the clocks go up at once and come down slowly.
+int64_t frame_work(int64_t interval, int64_t target) {
+    static double room = 1.5;
+    int64_t most = 0;
+    for (WorkClock& w : g_clocks) {
+        const int64_t now = clock_ns(w.id);
+        if (w.last && now > w.last) most = std::max(most, now - w.last);
+        w.last = now;
+    }
+    // Late: the last frames together, not one long one that the next makes up for (5 % of all frames at a steady 30 fps)
+    static double mean = 0;
+    mean = mean ? mean * 0.75 + interval * 0.25 : double(interval);
+    const bool late = mean > target * 1.12;
+    room = late ? std::min(room * 1.2, 3.0) : std::max(room * 0.998, 1.4);
+    const int64_t work = std::max<int64_t>(int64_t(most * room), 1'000'000);
+    static int frames = 0; static int64_t sum = 0; static int lates = 0;
+    sum += work; lates += late;
+    if (++frames == 900) {
+        LOG("[perf] work reported %.1f ms of %.1f ms per frame, room %.2f, %d late frames of 900", sum / 9e8, target / 1e6, room, lates);
+        frames = 0; sum = 0; lates = 0;
+    }
+    return late ? std::max(interval, work) : work;
 }
 
 int64_t thread_cpu_ns() {
@@ -187,6 +225,8 @@ void add_current_thread() {
     if (!enabled()) return;
     std::lock_guard<std::mutex> lk(g_mu);
     g_tids.push_back((int32_t)gettid());
+    clockid_t id;
+    if (!pthread_getcpuclockid(pthread_self(), &id)) g_clocks.push_back({id, 0});
     g_changed = true;
 }
 
@@ -216,9 +256,8 @@ void frame_done() {
         APerformanceHint_updateTargetWorkDuration(g_session, target);
         g_target = target;
     }
-    // the frame interval: on budget it equals the target; longer frames ask for higher clocks
     if (g_session && interval > 0 && interval < 1'000'000'000)
-        APerformanceHint_reportActualWorkDuration(g_session, interval);
+        APerformanceHint_reportActualWorkDuration(g_session, report_interval() ? interval : frame_work(interval, target));
 }
 }  // namespace perf_hint
 

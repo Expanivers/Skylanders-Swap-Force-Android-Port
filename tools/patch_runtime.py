@@ -6,6 +6,9 @@ import glob
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import power_edit
+
 SRC, DST = sys.argv[1], sys.argv[2]
 
 
@@ -19,7 +22,11 @@ def patch(path, *subs, append=""):
     for old, new in subs:
         assert s.count(old) == 1, "%s: %d matches for %r" % (path, s.count(old), old[:70])
         s = s.replace(old, new)
-    to, new = os.path.join(DST, path), s + append
+    s += append
+    for old, new in power_edit.EXTRA.get(path, ()):
+        assert s.count(old) == 1, "%s, power_edit.py: %d matches for %r" % (path, s.count(old), old[:70])
+        s = s.replace(old, new)
+    to, new = os.path.join(DST, path), s
     if os.path.exists(to) and open(to, encoding="utf-8", newline="").read() == new:
         return  # unchanged: a new date would make the build compile everything that includes it
     with open(to, "w", encoding="utf-8", newline="\n") as f:
@@ -1856,3 +1863,7 @@ for p in glob.glob(os.path.join(DST, "**", "*.sh"), recursive=True) + [os.path.j
     d = open(p, "rb").read()
     if b"\r\n" in d:
         open(p, "wb").write(d.replace(b"\r\n", b"\n"))
+
+for path in power_edit.EXTRA:  # files with no changes of their own above
+    if path not in _patched:
+        patch(path)

@@ -178,6 +178,7 @@ void graphics_changed() {
     put("fps60Paced", {"WWHD_INTERP_PACED"}, interp::paced_interpolation_at(60) ? "1" : "0");
     put("fpsHighPaced", {"WWHD_INTERP_PACED"}, interp::paced_interpolation_at(120) ? "1" : "0");
     put("scaleFilter", {"WWHD_SCALE_FILTER"}, std::to_string(gfxvk::scale_filter()));
+    put("smartUpscale", {"WWHD_SMART_UPSCALE"}, gfxvk::smart_upscale() ? "1" : "0");
     put("vkPresentMode", {"WWHD_VK_PRESENT_MODE"}, std::to_string(gfxvk::present_mode()));
     save_locked();
 }
@@ -192,6 +193,7 @@ void load_saved_options() {
     auto saved = [&](const char* key, std::initializer_list<const char*> env) { return !env_set(env) && v.count(key); };
     auto num = [&](const char* key) { return atof(v[key].c_str()); };
     if (saved("resScale", {"WWHD_RES_SCALE"})) gfxvk::set_res_scale((float)num("resScale"));
+    else if (const char* e = getenv("WWHD_RES_SCALE")) gfxvk::set_res_scale((float)atof(e));  // env.txt on the phone comes after the first look
     if (saved("aoMode", {"WWHD_AO_MODE", "WWHD_NO_AO_QUIRK"})) gfxvk::set_ao_mode((int)num("aoMode"));
     if (saved("aoHires", {"WWHD_AO_HIRES"})) gfxvk::set_ao_hires(num("aoHires") != 0);
     if (saved("aniso", {"WWHD_ANISO"})) gfxvk::set_aniso(num("aniso") != 0);
@@ -202,6 +204,7 @@ void load_saved_options() {
     if (saved("fps60Paced", {"WWHD_INTERP_PACED"})) interp::set_paced_interpolation_at(60, num("fps60Paced") != 0);
     if (saved("fpsHighPaced", {"WWHD_INTERP_PACED"})) interp::set_paced_interpolation_at(120, num("fpsHighPaced") != 0);
     if (saved("scaleFilter", {"WWHD_SCALE_FILTER"})) gfxvk::set_scale_filter((int)num("scaleFilter"));
+    if (saved("smartUpscale", {"WWHD_SMART_UPSCALE"})) gfxvk::set_smart_upscale(num("smartUpscale") != 0);
     if (saved("vkPresentMode", {"WWHD_VK_PRESENT_MODE"})) gfxvk::set_present_mode((int)num("vkPresentMode"));
     // GamePad screen (display_modes.h); the start-up test overrides after the saved choices
     using namespace gfx;
@@ -226,6 +229,8 @@ void load_saved_options() {
 #endif
 }
 
+bool smart_upscale() { return gfxvk::smart_upscale(); }
+void set_smart_upscale(bool on) { gfxvk::set_smart_upscale(on); graphics_changed(); }
 int scale_filter() { return gfxvk::scale_filter(); }
 void set_scale_filter(int f) {
     gfxvk::set_scale_filter(f);

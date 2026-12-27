@@ -53,6 +53,9 @@ bool aniso_enabled() { return settings().aniso.load(std::memory_order_relaxed); 
 void set_aniso(bool v) { settings().aniso.store(v,std::memory_order_relaxed); LOG("[gfx] anisotropy %s",v?"on":"off"); }
 bool fxaa_enabled() { return settings().fxaa.load(std::memory_order_relaxed); }
 void set_fxaa(bool v) { settings().fxaa.store(v,std::memory_order_relaxed); LOG("[gfx] FXAA %s",v?"on":"off"); }
+static std::atomic<bool> g_smart{[] { const char* e = std::getenv("WWHD_SMART_UPSCALE"); return !e || std::atoi(e) != 0; }()};
+bool smart_upscale() { return g_smart.load(std::memory_order_relaxed); }
+void set_smart_upscale(bool on) { g_smart.store(on,std::memory_order_relaxed); LOG("[gfx] smart upscaling %s",on?"on":"off"); }
 int scale_filter() { return settings().filter.load(std::memory_order_relaxed); }
 void set_scale_filter(int v) { settings().filter.store(normalize(v),std::memory_order_relaxed); }
 bool graphics_feature_available(GraphicsFeature f) { int i=static_cast<int>(f); return i>=0 && i<static_cast<int>(GraphicsFeature::Count) && settings().available[i].load(std::memory_order_relaxed); }

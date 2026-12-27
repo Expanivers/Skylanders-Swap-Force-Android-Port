@@ -44,6 +44,43 @@ vec3 fxaa(vec2 at) {
  vec3 b=a*0.5+0.25*(texture(image,at-dir*0.5).rgb+texture(image,at+dir*0.5).rgb);
  float lb=luma(b);return (lb<lmin||lb>lmax)?a:b;
 }
+// Edge-adaptive upscaling after AMD FidelityFX Super Resolution 1 (EASU; Copyright (c) 2021 Advanced Micro Devices, Inc., MIT
+// licence): 12 texels around the point, weighted with a kernel that is turned along the edge and stretched there. One pass, for a
+// picture drawn smaller than the screen.
+void easuSet(inout vec2 dir,inout float len,float w,float a,float b,float c,float d,float e) {
+ float dc=d-c,cb=c-b,dx=d-b,lx=clamp(abs(dx)/max(max(abs(dc),abs(cb)),1e-5),0.0,1.0);
+ float ec=e-c,ca=c-a,dy=e-a,ly=clamp(abs(dy)/max(max(abs(ec),abs(ca)),1e-5),0.0,1.0);
+ dir+=vec2(dx,dy)*w;len+=(lx*lx+ly*ly)*w;
+}
+void easuTap(inout vec3 sum,inout float weight,vec2 off,vec2 dir,vec2 len,float lob,float clp,vec3 c) {
+ vec2 v=vec2(dot(off,dir),dot(off,vec2(-dir.y,dir.x)))*len;
+ float d2=min(dot(v,v),clp),wb=0.4*d2-1.0,wa=lob*d2-1.0;
+ wb*=wb;wa*=wa;wb=1.5625*wb-0.5625;float w=wb*wa;sum+=c*w;weight+=w;
+}
+vec3 easu(vec2 at) {
+ ivec2 size=textureSize(image,0),top=size-1;vec2 p=at*vec2(size)-0.5,fp=floor(p);p-=fp;ivec2 o=ivec2(fp);
+#define T(x,y) texelFetch(image,clamp(o+ivec2(x,y),ivec2(0),top),0).rgb
+ vec3 b=T(0,-1),c=T(1,-1),e=T(-1,0),f=T(0,0),g=T(1,0),h=T(2,0),i=T(-1,1),j=T(0,1),k=T(1,1),l=T(2,1),n=T(0,2),q=T(1,2);
+#undef T
+ const vec3 y=vec3(0.5,1.0,0.5);
+ float lb=dot(b,y),lc=dot(c,y),le=dot(e,y),lf=dot(f,y),lg=dot(g,y),lh=dot(h,y),li=dot(i,y),lj=dot(j,y),lk=dot(k,y),ll=dot(l,y),ln=dot(n,y),lo=dot(q,y);
+ vec2 dir=vec2(0);float len=0.0;
+ easuSet(dir,len,(1.0-p.x)*(1.0-p.y),lb,le,lf,lg,lj);
+ easuSet(dir,len,p.x*(1.0-p.y),lc,lf,lg,lh,lk);
+ easuSet(dir,len,(1.0-p.x)*p.y,lf,li,lj,lk,ln);
+ easuSet(dir,len,p.x*p.y,lg,lj,lk,ll,lo);
+ float d2=dot(dir,dir);dir=d2<1.0/32768.0?vec2(1,0):dir/sqrt(d2);
+ len*=0.5;len*=len;
+ float stretch=1.0/max(abs(dir.x),abs(dir.y)),lob=0.5-0.29*len;
+ vec2 len2=vec2(1.0+(stretch-1.0)*len,1.0-0.5*len);
+ vec3 sum=vec3(0);float w=0.0;
+#define TAP(x,y,c) easuTap(sum,w,vec2(x,y)-p,dir,len2,lob,1.0/lob,c)
+ TAP(0,-1,b);TAP(1,-1,c);TAP(-1,0,e);TAP(0,0,f);TAP(1,0,g);TAP(2,0,h);TAP(-1,1,i);TAP(0,1,j);TAP(1,1,k);TAP(2,1,l);TAP(0,2,n);TAP(1,2,q);
+#undef TAP
+ vec3 r=sum/w,soft=mix(mix(f,g,p.x),mix(j,k,p.x),p.y);
+ r+=0.35*(r-soft);  // a little sharpening in the same pass; the limits below keep it from ringing
+ return clamp(r,min(min(f,g),min(j,k)),max(max(f,g),max(j,k)));
+}
 vec3 toLinear(vec3 c) {
  return mix(pow((c+0.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(0.04045)));
 }
@@ -57,7 +94,8 @@ void main() {
   f=clamp((f-0.5)*params.sharp+0.5,0.0,1.0);at=(i+f+0.5)/size;
  }
  vec3 c;
- if(params.aa!=0)c=fxaa(at);
+ if(params.sharp<0.0)c=easu(at);
+ else if(params.aa!=0)c=fxaa(at);
  else if(params.foot>1.25) {
   vec2 d=0.25*min(params.foot,4.0)/size;
   c=0.25*(texture(image,at+vec2(-d.x,-d.y)).rgb+texture(image,at+vec2(d.x,-d.y)).rgb+
@@ -109,6 +147,7 @@ PresentRect present_rect(VkExtent3D source,VkExtent2D target,int filter) {
  return {(target.width-width)*0.5f,(target.height-height)*0.5f,width,height,scale};
 }
 PresentParams present_params(bool aa,int filter,float scale,bool sourceLinear,bool targetLinear) {
+ if(smart_upscale()&&filter!=2&&scale>1.02f)return {0,sourceLinear==targetLinear?0:targetLinear?1:2,-1.0f,1};
  return {aa?1:0,sourceLinear==targetLinear?0:targetLinear?1:2,
   filter==0||scale<=1?1:filter==1?scale:1e4f,scale<1?1/scale:1};
 }

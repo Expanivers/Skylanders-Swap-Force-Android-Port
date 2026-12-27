@@ -29,6 +29,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 extern "C" uint64_t g_shader_state_gen;
 using namespace Latte;
 namespace gfxvk {
@@ -537,7 +538,7 @@ static_assert(sizeof(PipelineKey) % 8 == 0);
 std::unordered_map<PipelineKey, Pipeline, PipelineKeyHash> pipelines;
 PipelineKey pipeline_key(const uint32_t* r, const vk::Shader* vs, const vk::Shader* ps,
                          const LatteFetchShader* fs, VkPrimitiveTopology topology,
-                         const std::array<Surface*, 8>& colors, const Surface* depth) {
+                         const std::array<Surface*, 8>& colors, const Surface* depth, uint32_t writable) {
   PipelineKey key;
   key.vs = vs->pipelineId;
   key.ps = ps->pipelineId;
@@ -552,7 +553,7 @@ PipelineKey pipeline_key(const uint32_t* r, const vk::Shader* vs, const vk::Shad
   const uint32_t colorControl = r[REGADDR::CB_COLOR_CONTROL];
   uint32_t blending = 0;
   for (uint32_t i = 0; i < ncolor; ++i)
-    if (colors[i] && colors[i]->fmt.kind == FormatInfo::FLOAT && ((colorControl >> (8 + i)) & 1)) {
+    if (colors[i] && (writable >> i & 1) && colors[i]->fmt.kind == FormatInfo::FLOAT && ((colorControl >> (8 + i)) & 1)) {
       blending |= 1u << i;
       // without SEPARATE_ALPHA_BLEND the alpha factors are the color ones
       const uint32_t raw = r[REGADDR::CB_BLEND0_CONTROL + i];
@@ -561,6 +562,8 @@ PipelineKey pipeline_key(const uint32_t* r, const vk::Shader* vs, const vk::Shad
   key.colorControl = (colorControl & 0x00FF0000u) | (blending << 8);  // ROP, blend enables
   key.targetMask = ncolor >= 8 ? r[REGADDR::CB_TARGET_MASK]
                                : r[REGADDR::CB_TARGET_MASK] & ((1u << (4 * ncolor)) - 1);
+  for (uint32_t i = 0; i < 8; ++i)
+    if (!(writable >> i & 1)) key.targetMask &= ~(15u << (4 * i));
   if (depth) {
     key.depthFormat = uint32_t(depth->fmt.pixel);
     const uint32_t dc = r[REGADDR::DB_DEPTH_CONTROL];
@@ -618,9 +621,10 @@ bool pipeline_lookaside_enabled() {
 }
 Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
                    LatteFetchShader *fs, VkPrimitiveTopology topology,
-                   const std::array<Surface *, 8> &colors, Surface *depth) {
+                   const std::array<Surface *, 8> &colors, Surface *depth,
+                   uint32_t writable = 0xFF) {  // targets this draw may write; the others only belong to the open pass
   if(preparation_stats_enabled())++R.cpuPreparation.pipelineLookups;
-  const PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth);
+  const PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth, writable);
   std::array<VkFormat, 8> formats{};
   uint32_t ncolor = 0;
   for (int i = 0; i < 8; i++) {
@@ -834,8 +838,8 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   std::array<VkPipelineColorBlendAttachmentState, 8> cb{};
   for (uint32_t i = 0; i < ncolor; i++) {
     auto &b = cb[i];
-    b.colorWriteMask = (r[REGADDR::CB_TARGET_MASK] >> (4 * i)) & 15;
-    b.blendEnable = colors[i] && colors[i]->fmt.kind == FormatInfo::FLOAT &&
+    b.colorWriteMask = (writable >> i & 1) ? (r[REGADDR::CB_TARGET_MASK] >> (4 * i)) & 15 : 0;
+    b.blendEnable = colors[i] && (writable >> i & 1) && colors[i]->fmt.kind == FormatInfo::FLOAT &&
                     ((r[REGADDR::CB_COLOR_CONTROL] >> (8 + i)) & 1);
     LATTE_CB_BLENDN_CONTROL raw;
     std::memcpy(&raw, r + REGADDR::CB_BLEND0_CONTROL + i, 4);
@@ -2060,23 +2064,63 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
         r[REGADDR::PA_SU_POLY_OFFSET_FRONT_SCALE], r[REGADDR::PA_SU_POLY_OFFSET_FRONT_OFFSET], r[REGADDR::DB_STENCILREFMASK],
         r[mmSQ_VTX_ATTRIBUTE_BLOCK_START], r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 1], f32(r[REGADDR::PA_CL_VPORT_ZSCALE]), f32(r[REGADDR::PA_CL_VPORT_ZOFFSET]), r[REGADDR::PA_CL_CLIP_CNTL]);
   }
-  auto &p = pipeline(r, vs, ps, fs, topology, colors, depth);
+  // Does the draw change depth or stencil? (stencil: an operation other than "keep" and a write mask)
+  const uint32_t dbControl = r[REGADDR::DB_DEPTH_CONTROL];
+  const bool stencilOn = depth && depth->fmt.stencil && (dbControl & 1);
+  const bool depthWrites = depth && (!tile_passes() || (dbControl & 4) ||
+      (stencilOn && (dbControl & 0x000FF800u) && (r[REGADDR::DB_STENCILREFMASK] & 0x00FF0000u)) ||
+      (stencilOn && (dbControl & 0x80) && (dbControl & 0xFF800000u) && (r[REGADDR::DB_STENCILREFMASK_BF] & 0x00FF0000u)));
+  // The open pass can take the draw: it has the same targets, or more of them (then the draw leaves the others alone)
+  const auto drawn = colors;  // what this draw writes
+  auto openPassFits = [&](bool more) {
+    if (!R.rendering || !R.passTracked || R.passDepth != depth || R.passDepthSlice != depthSlice ||
+        R.passWidth != width || R.passHeight != height || (depthWrites && R.passDepthReadOnly)) return false;
+    bool extra = false;
+    for (int i = 0; i < 8; i++) {
+      auto* c = R.passColors[i];
+      if (c && c->layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) return false;
+      if (drawn[i] ? c != drawn[i] || R.passSlices[i] != slices[i] : c != nullptr) {
+        if (drawn[i] || !more) return false;
+        extra = true;
+      }
+    }
+    return !more || extra;
+  };
+  bool widened = tile_passes() && !aoPrivateReplay && R.enabledFeatures.independentBlend && drawn != std::array<Surface *, 8>{} && openPassFits(true);
+  uint32_t writable = 0xFF;
+  if (widened) {
+    writable = 0;
+    for (int i = 0; i < 8; i++) if (drawn[i]) writable |= 1u << i;
+    colors = R.passColors;
+  }
+  Pipeline* chosen = &pipeline(r, vs, ps, fs, topology, colors, depth, writable);
   rprof::mark(rprof::kPipeline);
-  if (!p.pipeline)
+  if (!chosen->pipeline)
     return;  // the driver could not build it (logged once in pipeline())
   if(feedback_stats_enabled()) report_feedback_stats();
   if(vertex_window_stats_enabled()) report_vertex_window_stats();
   FeedbackStatsProbe feedbackProbe;
   auto* probe=feedback_stats_enabled()?&feedbackProbe:nullptr;
-  auto vres = bind_stage(r, vs, p.sets[0], p.dynamicUniforms, sx, sy, colors, depth, probe);
-  auto pres = bind_stage(r, ps, p.sets[1], p.dynamicUniforms, sx, sy, colors, depth, probe);
+  auto vres = bind_stage(r, vs, chosen->sets[0], chosen->dynamicUniforms, sx, sy, drawn, depth, probe);
+  auto pres = bind_stage(r, ps, chosen->sets[1], chosen->dynamicUniforms, sx, sy, drawn, depth, probe);
+  if (widened && !openPassFits(true)) {
+    // its textures ended the pass (one may be the other target): a pass with its own targets only
+    colors = drawn;
+    chosen = &pipeline(r, vs, ps, fs, topology, colors, depth);
+    if (!chosen->pipeline) return;
+    vres = bind_stage(r, vs, chosen->sets[0], chosen->dynamicUniforms, sx, sy, drawn, depth, probe);
+    pres = bind_stage(r, ps, chosen->sets[1], chosen->dynamicUniforms, sx, sy, drawn, depth, probe);
+    widened = false;
+  }
+  auto &p = *chosen;
+  if (widened) std::copy(R.passSlices.begin(), R.passSlices.end(), std::begin(slices));
   // Texture uploads, feedback copies, and sampling transitions above may have
   // ended the previous pass. Reuse only its exact active attachment set.
   bool reusePass = R.rendering && R.passTracked && R.passColors == colors &&
                    std::equal(std::begin(slices), std::end(slices),
                               R.passSlices.begin()) &&
                    R.passDepth == depth && R.passDepthSlice == depthSlice &&
-                   R.passWidth == width && R.passHeight == height;
+                   R.passWidth == width && R.passHeight == height && !(depthWrites && R.passDepthReadOnly);
   for (auto *color : colors)
     if (color && color->layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
       reusePass = false;
@@ -2115,9 +2159,24 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   if (!reusePass) state = {};
   auto cmd = command_buffer();
   if (!reusePass) {
+    const bool endedForDepth = depthWrites && R.rendering && R.passTracked && R.passDepthReadOnly && R.passDepth == depth && R.passColors == colors;
     end_encoder();
     std::array<VkRenderingAttachmentInfo, 8> attachments{};
     uint32_t ncolor = 0;
+    // a clear that waits becomes the start of the pass, if the pass covers the whole image
+    auto takes_clear = [&](Surface* s, VkRenderingAttachmentInfo& a) {
+      if (!s->clearPending || s->extent.width != width || s->extent.height != height) return;
+      s->clearPending = false;
+      a.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+      a.clearValue = s->clearValue;
+    };
+    // Passes that began with a draw that leaves depth alone and later got one that writes it: they store it from the start
+    static std::unordered_set<uint64_t> writesLater;
+    const uint64_t passId = (uint64_t(depth ? depth->addr : 0) << 32 | (drawn[0] ? drawn[0]->addr : 0)) ^ ps->pipelineId * 0x9E3779B97F4A7C15ull;
+    static uint64_t openPassId = 0;
+    if (endedForDepth) writesLater.insert(openPassId);
+    openPassId = passId;
+    bool depthReadOnly = false;
     for (int i = 0; i < 8; i++) {
       attachments[i] = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
       attachments[i].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -2125,6 +2184,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
       attachments[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
       if (colors[i]) {
         upload_surface(colors[i]);
+        takes_clear(colors[i], attachments[i]);
         transition_image(colors[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                          VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
@@ -2136,6 +2196,8 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     VkRenderingAttachmentInfo da{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     if (depth) {
       upload_surface(depth);
+      da.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+      takes_clear(depth, da);
       transition_image(depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
                        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
                            VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
@@ -2143,8 +2205,13 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
                            VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
       da.imageView = layer_view(depth, depthSlice);
       da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-      da.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+      if (da.loadOp != VK_ATTACHMENT_LOAD_OP_CLEAR) da.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
       da.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+      if (da.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD && !depthWrites && R.properties.apiVersion >= VK_API_VERSION_1_3 &&
+          !R.dynamicRenderingKHR && !writesLater.count(passId)) {
+        da.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
+        depthReadOnly = true;
+      }
     }
     VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
     ri.renderArea.extent = {width, height};
@@ -2154,6 +2221,8 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     ri.pDepthAttachment = depth ? &da : nullptr;
     ri.pStencilAttachment = depth && depth->fmt.stencil ? &da : nullptr;
     if(R.gpuPassTimestampsEnabled) gpu_begin_render_scope(colors,depth,slices,depthSlice,width,height);
+    if (pass_log()) LOG("[pass] begin %ux%u c %08X/%d %08X %08X z %08X/%d, DC %08X", width, height, colors[0] ? colors[0]->addr : 0, colors[0] ? int(colors[0]->fmt.pixel) : 0,
+        colors[1] ? colors[1]->addr : 0, colors[2] ? colors[2]->addr : 0, depth ? depth->addr : 0, depth ? int(depth->fmt.pixel) : 0, r[REGADDR::DB_DEPTH_CONTROL]);
     vkCmdBeginRendering(cmd, &ri);
     ++R.renderPassCount;
     R.rendering = true;
@@ -2161,6 +2230,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     R.passColors = colors;
     std::copy(std::begin(slices), std::end(slices), R.passSlices.begin());
     R.passDepth = depth;
+    R.passDepthReadOnly = depthReadOnly;
     R.passDepthSlice = depthSlice;
     R.passWidth = width;
     R.passHeight = height;
@@ -2407,9 +2477,10 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     vkCmdDrawIndexed(cmd, indices.size(), instances, 0, int32_t(baseVertex), 0);
   }
   if(R.gpuPassTimestampsEnabled) gpu_count_render_draw();
-  for (auto *color : colors)
+  for (auto *color : drawn)
     if (color) mark_gpu_written(color);
-  if (depth) mark_gpu_written(depth);
+  if (depthWrites) mark_gpu_written(depth);
+  else if (depth) depth->gpuWritten = true;
   R.drawCount++;
   if (aoPrivateReplay) {
     aoPrivateFrame = R.frame;

@@ -147,6 +147,9 @@ void page_picture() {
                           "How sharp the game is drawn. Higher uses more battery; if it stutters, go one step down."),
                        {"720p", "1080p", "1440p", "4K"}, at); i >= 0)
         post_changed([i] { hostui::set_res_scale(scales[i]); });
+    if (toggle(tr("Kluges Hochskalieren", "Smart upscaling"), tr("Mit 720p spart das am meisten Akku: klein gezeichnet, scharf vergr\xC3\xB6\xC3\x9F""ert. Wirkt nur unter der Display-Aufl\xC3\xB6sung.",
+                  "With 720p this saves the most battery: drawn small, enlarged sharply. Only works below the display resolution."), hostui::smart_upscale()))
+        post_changed([v = !hostui::smart_upscale()] { hostui::set_smart_upscale(v); });
     if (int i = choice(tr("Bilder pro Sekunde", "Frames per second"), swap60::note(), {"30", "60"}, swap60::on() ? 1 : 0, 128, swap60::available() ? 3u : 1u); i >= 0)
         hostui::post([i] { swap60::set(i == 1); hostui::set("swap60", i ? "1" : "0"); });
     if (toggle(tr("Gleichm\xC3\xA4\xC3\x9Fige Bildfolge", "Even frame pacing"), tr("Jedes Bild bleibt gleich lange stehen. Beseitigt Mikroruckler auf 90- und 120-Hz-Displays.",

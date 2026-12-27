@@ -41,6 +41,11 @@ struct Surface {
  mutable std::shared_ptr<CachedGuestLayout> guestLayout;
  float scale=1,sx=1,sy=1;
  float ax=1,ay=1; // aspect-ratio factors of screen-shaped targets (surfaces.cpp)
+ // A clear that has not been recorded yet (tile_passes): the next pass that draws into the image starts with it;
+ // every other use carries it out first (transition_image).
+ bool clearPending=false; VkClearValue clearValue{};
+ // What a depth copy (GX2CopySurface) last put here: the same copy again changes nothing.
+ struct CopyMark { VkImage source=VK_NULL_HANDLE; uint64_t sourceSeq=0,ownSeq=0; std::array<uint32_t,7> region{}; } copyMark;
 };
 struct SurfaceDesc { uint32_t addr=0,mipAddr=0,width=0,height=0,slices=1,pitch=0,mips=1,format=0,dim=1,tileMode=0,swizzle=0; bool isDepth=false; };
 struct Screen {
@@ -108,7 +113,7 @@ struct Renderer {
  std::array<Surface*,8> passColors{};
  std::array<uint32_t,8> passSlices{};
  uint32_t mainDepthAddr=0;
- Surface* passDepth=nullptr;
+ Surface* passDepth=nullptr; bool passDepthReadOnly=false;
  uint32_t passDepthSlice=0,passWidth=0,passHeight=0;
  bool passTracked=false;
  uint64_t renderPassCount=0;
@@ -182,6 +187,12 @@ void defer_buffer(Buffer buffer);
 void defer_surface_image(VkImage image,VkDeviceMemory memory,std::vector<VkImageView> views);
 VkCommandBuffer command_buffer();
 void end_encoder();
+bool pass_log();
+// Fewer full-size loads and stores between memory and the tiles of a phone's GPU, same picture: clears become the start of
+// the pass that follows, draws into fewer colour targets stay in the open pass, unchanged depth is not written back, a
+// repeated depth copy is left out. WWHD_VK_TILE_PASSES=0: off.
+bool tile_passes();
+void carry_out_clear(Surface* s);
 void gpu_begin_render_scope(const std::array<Surface*,8>&,Surface*,const uint32_t*,uint32_t,uint32_t,uint32_t);
 void gpu_count_render_draw();
 GpuScopeToken gpu_begin_feedback_scope(const Surface&);

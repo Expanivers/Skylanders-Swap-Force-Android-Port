@@ -81,6 +81,14 @@ target_compile_options(gamecode PRIVATE ${SWAP_GAME_OPT} -ffp-contract=off -fno-
 if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
   target_compile_options(gamecode PRIVATE -mcpu=apple-m1)
 endif()
+# How often each part of the game code runs (tools/profile_build.ps1, profile_run.ps1; made from the game, so it stays in gen):
+# the compiler puts what runs together and inlines there. Phone only: that is where it saves power.
+set(SWAP_GAME_PROFILE ${GEN_DIR}/game.profdata)
+if(ANDROID AND EXISTS ${SWAP_GAME_PROFILE})
+  message(STATUS "game code optimized with ${SWAP_GAME_PROFILE}")
+  target_compile_options(gamecode PRIVATE -fprofile-instr-use=${SWAP_GAME_PROFILE})
+  set_property(SOURCE ${GEN_SOURCES} APPEND PROPERTY OBJECT_DEPENDS ${SWAP_GAME_PROFILE})
+endif()
 
 
 # ---- vendored Cemu GPU pieces (MPL-2.0): address library + shader decompiler
@@ -177,11 +185,16 @@ if(ANDROID)
   # Android: SDLActivity loads the game as libmain.so and calls its SDL_main (android/)
   add_library(wwhd SHARED ${RUNTIME_SOURCES} ${GX2_SOURCES} ${GFX_SOURCES} ${MOD_GFX_SOURCES} ${IMGUI_METAL})
   set_target_properties(wwhd PROPERTIES OUTPUT_NAME main)
+  # calls between the game's functions go straight to them, not through the library's jump table (2 to 3 % of the CPU time)
+  target_link_options(wwhd PRIVATE -Wl,-Bsymbolic)
 else()
   add_executable(wwhd ${RUNTIME_SOURCES} ${GX2_SOURCES} ${GFX_SOURCES} ${MOD_GFX_SOURCES} ${IMGUI_METAL})
 endif()
 target_include_directories(wwhd PRIVATE runtime/include runtime/src runtime/src/gx2)
 add_dependencies(wwhd wwhd_build_info)
+if(SWAP_GAME_OPT MATCHES "profile-instr-generate")
+  target_compile_definitions(wwhd PRIVATE WWHD_GAME_PROFILE)
+endif()
 target_compile_options(wwhd PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -ffp-contract=off)
 if(NOT TARGET ZLIB::ZLIB)
   find_package(ZLIB REQUIRED)

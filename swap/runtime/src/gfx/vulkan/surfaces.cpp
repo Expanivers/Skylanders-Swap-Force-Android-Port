@@ -677,7 +677,7 @@ void create_surface_image(Surface* s, bool forRendering, VkExtent3D explicitExte
         viewInfo.viewType=s->viewType;viewInfo.format=s->fmt.pixel;
         viewInfo.subresourceRange={VkImageAspectFlags(s->fmt.depth?VK_IMAGE_ASPECT_DEPTH_BIT:VK_IMAGE_ASPECT_COLOR_BIT),0,s->mips,0,s->arrayLayers};
         check_vk(vkCreateImageView(R.device,&viewInfo,nullptr,&s->view),"create sampling image view");
-        s->layout=VK_IMAGE_LAYOUT_UNDEFINED;s->use={};
+        s->layout=VK_IMAGE_LAYOUT_UNDEFINED;s->use={};s->clearPending=false;s->copyMark={};
     } catch(...) {
         if(s->view)vkDestroyImageView(R.device,s->view,nullptr);
         if(s->image)vkDestroyImage(R.device,s->image,nullptr);
@@ -693,7 +693,7 @@ void destroy_surface_image(Surface* s) {
     auto views=std::move(s->layerViews);if(s->view)views.push_back(s->view);
     for(auto& [key,view]:s->sampledViews)if(view)views.push_back(view);s->sampledViews.clear();
     defer_surface_image(s->image,s->memory,std::move(views));
-    s->image=VK_NULL_HANDLE;s->memory=VK_NULL_HANDLE;s->view=VK_NULL_HANDLE;s->layout=VK_IMAGE_LAYOUT_UNDEFINED;s->use={};
+    s->image=VK_NULL_HANDLE;s->memory=VK_NULL_HANDLE;s->view=VK_NULL_HANDLE;s->layout=VK_IMAGE_LAYOUT_UNDEFINED;s->use={};s->clearPending=false;s->copyMark={};
     s->layerViews.clear();
 }
 VkImageView layer_view(Surface* s,uint32_t layer) {
@@ -1207,8 +1207,13 @@ void upload_surface(Surface* s) {
     transition_image(s,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     s->contentHash=hash;s->writeSeq=next_write_seq();s->dirty=false;++g_stat_uploads;
 }
+// the whole image in one go: one 2D layer, one level
+static bool can_defer_clear(const Surface* s,uint32_t first,uint32_t num) {
+    return tile_passes()&&s->imageType==VK_IMAGE_TYPE_2D&&s->mips==1&&s->arrayLayers==1&&first==0&&num>=1;
+}
 void clear_color(const uint32_t*,uint32_t cb,const float rgba[4]) {
     uint32_t first,num;auto* s=surface_from_color_buffer(cb,&first,&num);if(!s)return;
+    if(pass_log())LOG("[pass] clear color %08X %ux%u",s->addr,s->extent.width,s->extent.height);
     if(s->fmt.depth||s->fmt.compressed)throw std::runtime_error("GX2 clear color requires an uncompressed color surface");
     VkClearColorValue value{};
     for(unsigned i=0;i<4;++i) {
@@ -1218,6 +1223,7 @@ void clear_color(const uint32_t*,uint32_t cb,const float rgba[4]) {
         else value.float32[i]=rgba[i];
     }
     end_encoder();
+    if(can_defer_clear(s,first,num)) { s->clearValue.color=value;s->clearPending=true;mark_gpu_written(s);return; }
     if(s->imageType==VK_IMAGE_TYPE_3D&&(first||num<s->extent.depth)) {
         // part of a volume: a transfer clear covers all of its depth, so clear each slice as an attachment
         transition_image(s,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
@@ -1238,8 +1244,12 @@ void clear_color(const uint32_t*,uint32_t cb,const float rgba[4]) {
 }
 void clear_depth_stencil(const uint32_t*,uint32_t db,float depth,uint32_t stencil,uint32_t flags) {
     uint32_t first,num;auto* s=surface_from_depth_buffer(db,&first,&num);if(!s)return;
+    if(pass_log())LOG("[pass] clear depth %08X %ux%u",s->addr,s->extent.width,s->extent.height);
     VkImageAspectFlags aspects=0;if(flags&1)aspects|=VK_IMAGE_ASPECT_DEPTH_BIT;if((flags&2)&&s->fmt.stencil)aspects|=VK_IMAGE_ASPECT_STENCIL_BIT;
     if(!aspects)return;
+    if(aspects==s->aspect&&can_defer_clear(s,first,num)) {
+        end_encoder();s->clearValue.depthStencil={depth,stencil};s->clearPending=true;mark_gpu_written(s);return;
+    }
     end_encoder();transition_image(s,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
     VkClearDepthStencilValue value{depth,stencil};VkImageSubresourceRange range{aspects,0,1,first,num};
     vkCmdClearDepthStencilImage(command_buffer(),s->image,s->layout,&value,1,&range);mark_gpu_written(s);
@@ -1365,6 +1375,10 @@ void copy_surface_impl(uint32_t srcAddr,uint32_t srcMip,uint32_t srcSlice,uint32
             write_back_linear_copy(dst,dstSlice,d,dbase,dstMip,dstSlice,cw,ch);
             return;
         }
+        const std::array<uint32_t,7> region{gpuLevel,srcSlice,dstSlice,sw,sh,tw,th};
+        const bool marked=tile_passes()&&!self&&gpuSrc->fmt.depth&&dst->arrayLayers==1;
+        if(marked&&dst->copyMark.source==gpuSrc->image&&dst->copyMark.sourceSeq==gpuSrc->writeSeq&&
+           dst->copyMark.ownSeq==dst->writeSeq&&dst->copyMark.region==region)return;
         end_encoder();
         transition_image(gpuSrc,self?VK_IMAGE_LAYOUT_GENERAL:VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_READ_BIT|(self?VK_ACCESS_TRANSFER_WRITE_BIT:0));
         if(!self)transition_image(dst,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
@@ -1383,6 +1397,7 @@ void copy_surface_impl(uint32_t srcAddr,uint32_t srcMip,uint32_t srcSlice,uint32
         }
         transition_image(gpuSrc,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);if(!self)transition_image(dst,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         mark_gpu_written(dst);
+        if(marked)dst->copyMark={gpuSrc->image,gpuSrc->writeSeq,dst->writeSeq,region};
         write_back_linear_copy(dst,dstSlice,d,dbase,dstMip,dstSlice,cw,ch);
         return;
     }

@@ -89,6 +89,10 @@ uint32_t g_aux_cb[kAuxBuses] = {}, g_aux_user[kAuxBuses] = {};
 uint16_t g_aux_return[kAuxBuses] = {0x8000, 0x8000, 0x8000};
 uint32_t g_upsample_stage[3] = {};  // 0 = before final mix (final mix sees 48 kHz)
 std::atomic<bool> g_running{false};
+// Which frame thread is the present one. The game starts the sound twice (AXInit, AXQuit, AXInit); with g_running alone the
+// first thread slept through the stop now and then and went on beside the second: twice the sound, of which the
+// output threw away 200 ms again and again.
+std::atomic<uint32_t> g_run{0};
 
 // GamePad (DRC 0) device: per voice mix [channel L, R, SL, SR][bus], aux callbacks and returns.
 // A second GamePad (deviceIndex 1) is not mixed: the game drives one.
@@ -653,13 +657,13 @@ void frame_stats(std::chrono::steady_clock::time_point now, double work_ms) {
 }  // namespace
 void swap_mixer_tick();  // threads.cpp
 namespace {
-void frame_thread() {
+void frame_thread(uint32_t run) {
     Cpu* c = threads::make_service_cpu("AX frame", 0x20000);
     audio::thread_priority();
     host::set_thread_name("AX frame");
     threads::set_service_core(0);  // the game's audio threads live on core 0
     auto next = std::chrono::steady_clock::now();
-    while (g_running) {
+    while (g_running && run == g_run) {
         // pace frames by the device: run slightly faster/slower to keep ~40 ms queued
         double level = (double)(audio::buffered_frames() - audio::target_frames()) / audio::target_frames();
         double stretch = 1.0 + std::clamp(level * 0.05, -0.05, 0.05);
@@ -679,7 +683,7 @@ void frame_thread() {
         bool needs_core = false;
         for (uint32_t cb : g_app_frame_cb) needs_core |= cb != 0;
         for (int b = 0; b < kAuxBuses; b++) needs_core |= g_aux_cb[b] || g_drc.aux_cb[b];
-        bool took = needs_core && threads::ensure_core();
+        if (needs_core) threads::ensure_core();
         update_output_mode();  // the game's faders: TV, or TV + GamePad (Off-TV Play)
         run_aux_callbacks(c);
         uint32_t cbs[64];
@@ -691,7 +695,7 @@ void frame_thread() {
             if (cb) guest_call(c, cb);
         store_aux_input();
         output_frame(c);
-        if (took) threads::release_core();
+        threads::release_core();  // always: a callback that had to wait comes back with a core and would keep it
         g_aux_frame = 1 - g_aux_frame;
         threads::service_end();
         frame_stats(begun, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begun).count());
@@ -774,7 +778,7 @@ HLE(snd_core, AXInit) {
     init_buffers();
     audio::init();
     g_running = true;
-    std::thread(frame_thread).detach();
+    std::thread(frame_thread, ++g_run).detach();
     LOG("[ax] initialized, %d voices", kMaxVoices);
 }
 HLE(snd_core, AXQuit) { g_running = false; }

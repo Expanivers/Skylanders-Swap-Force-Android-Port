@@ -14,6 +14,8 @@ bool fxaa_enabled();
 void set_fxaa(bool enabled);
 int scale_filter(); // 0 smooth, 1 sharp, 2 integer
 void set_scale_filter(int filter);
+bool smart_upscale(); // edge-adaptive upscaling of a picture smaller than the screen (instead of the filter and FXAA)
+void set_smart_upscale(bool on);
 enum class GraphicsFeature { AO, AOHires, Anisotropy, FXAA, ScaleFilter, Count };
 bool graphics_feature_available(GraphicsFeature feature);
 void set_graphics_feature_available(GraphicsFeature feature, bool available = true);

@@ -731,8 +731,26 @@ GpuScopeToken gpu_begin_feedback_scope(const Surface& source) {
   return begin_gpu_scope(metadata);
 }
 void gpu_end_feedback_scope(GpuScopeToken token) { end_gpu_scope(token); }
+bool pass_log() {  // WWHD_PASS_LOG=n: every pass of frame n and what ended it
+  static const uint64_t at = [] { const char* e = std::getenv("WWHD_PASS_LOG"); return e ? strtoull(e, nullptr, 10) : 0ull; }();
+  return at && R.frame == at;
+}
+bool tile_passes() {
+  // 2: in every other frame, to compare neighbouring pictures (tools/tile_test.ps1)
+  static const int mode = [] { const char* e = std::getenv("WWHD_VK_TILE_PASSES"); return e ? atoi(e) : 1; }();
+  return mode == 2 ? (R.frame & 1) != 0 : mode != 0;
+}
+void carry_out_clear(Surface* s) {
+  if (!s->clearPending) return;
+  s->clearPending = false;
+  transition_image(s, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+  VkImageSubresourceRange range{s->aspect, 0, 1, 0, 1};
+  if (s->fmt.depth) vkCmdClearDepthStencilImage(command_buffer(), s->image, s->layout, &s->clearValue.depthStencil, 1, &range);
+  else vkCmdClearColorImage(command_buffer(), s->image, s->layout, &s->clearValue.color, 1, &range);
+}
 void end_encoder() {
   if (R.rendering) {
+    if (pass_log()) LOG("[pass]   end after draw %llu", (unsigned long long)R.drawCount);
     vkCmdEndRendering(R.cmd);
     R.rendering = false;
     R.passTracked = false;
@@ -772,6 +790,7 @@ void transition_buffer(Buffer& buffer, VkPipelineStageFlags stage, VkAccessFlags
 }
 void transition_image(Surface *s, VkImageLayout layout,
                       VkPipelineStageFlags stage, VkAccessFlags access) {
+  if (s->clearPending) carry_out_clear(s);
   const bool conservativePassBreak = s->layout != layout ||
       layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL || access != VK_ACCESS_SHADER_READ_BIT;
   if (narrow_barriers() && stage == VK_PIPELINE_STAGE_ALL_COMMANDS_BIT &&
@@ -790,6 +809,7 @@ void transition_image(Surface *s, VkImageLayout layout,
     }
   } else if (!changed && layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL &&
              access == VK_ACCESS_SHADER_READ_BIT) return;
+  if (pass_log()) LOG("[pass]   image %08X %ux%u fmt %d layout %d -> %d%s", s->addr, s->extent.width, s->extent.height, int(s->fmt.pixel), int(s->layout), int(layout), R.rendering ? " (breaks)" : "");
   end_encoder();
   VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
   b.oldLayout = s->layout;
@@ -2649,7 +2669,13 @@ static void test_fullscreen_key() {
 // Closing the TV window ends the game. SDL only sends SDL_EVENT_QUIT once every window is closed, so
 // with the GamePad window open the close button of the TV window did nothing. Closing the GamePad
 // window only hides it (WWHD_NO_GAMEPAD=1 starts without it).
+#ifdef WWHD_GAME_PROFILE  // tools/profile_build.ps1: the counters are written here, _Exit skips the usual place
+extern "C" int __llvm_profile_write_file(void);
+#endif
 static void quit_game() {
+#ifdef WWHD_GAME_PROFILE
+  __llvm_profile_write_file();
+#endif
   screenshot::finish();  // the screenshots taken are written first
   gx2::checkpoint_vulkan_caches();
   std::_Exit(0);
@@ -2770,6 +2796,10 @@ void run_main_loop() {
     }
     if (elapsed >= 0.5 && !input::text_prompt_active()) {
       uint64_t frames = gx2::flips_presented();
+#ifdef WWHD_GAME_PROFILE
+      static int polls = 0;
+      if (++polls % 40 == 0) __llvm_profile_write_file();  // every 20 s: a run that is stopped still counts
+#endif
       if (exitFrame && frame_count() >= exitFrame) {
         SDL_Event quit{};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);
       }

@@ -20,6 +20,8 @@ void set(const char* key, const std::string& value);
 float res_scale();                 // internal resolution (as the menu shows it)
 void set_res_scale(float s);
 void graphics_changed();           // an option changed: the AppKit host saves its options and refreshes the title
+bool smart_upscale();              // edge-adaptive upscaling (gfx/vulkan/present.cpp)
+void set_smart_upscale(bool on);
 int scale_filter();                // 0 smooth, 1 sharp, 2 integer
 void set_scale_filter(int f);
 bool scale_filter_available();
