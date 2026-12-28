@@ -7,7 +7,7 @@ $b = 'C:\SwapPort\build\prof'; New-Item -ItemType Directory -Force $b | Out-Null
 if (-not (Test-Path "$b\build.ninja")) {
     cmake -S C:/SwapPort/swap -B $b -G Ninja -DCMAKE_BUILD_TYPE=Release `
         '-DCMAKE_C_COMPILER=C:/Program Files/LLVM/bin/clang.exe' '-DCMAKE_CXX_COMPILER=C:/Program Files/LLVM/bin/clang++.exe' `
-        -DWWHD_BUNDLED_DEPS=ON -DGEN_DIR=C:/SwapPort/gen -DVulkan_INCLUDE_DIR=C:/SwapPort/vulkan/include -DVulkan_LIBRARY=C:/SwapPort/vulkan/vulkan-1.lib `
+        -DWWHD_BUNDLED_DEPS=ON -DGEN_DIR=C:/SwapPort/gen `
         '-DSWAP_GAME_OPT=-O1;-fprofile-instr-generate' '-DCMAKE_EXE_LINKER_FLAGS=-fprofile-instr-generate -Wl,/errorlimit:0' *> C:\SwapPort\build\prof_configure.log
     if ($LASTEXITCODE) { 'configure failed'; Get-Content C:\SwapPort\build\prof_configure.log -Tail 20; exit 1 }
 }

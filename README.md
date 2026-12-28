@@ -33,8 +33,12 @@ copy of the game, and everything made from it (generated code, pictures, the APK
 - Elemental gates open for any Skylander.
 - SWAP zones with any Skylander: the right figure steps in for the zone, afterwards yours comes back.
 
-**Picture**
+**Picture and battery**
 - 720p, 1080p, 1440p or 4K; 30 or 60 frames per second; even frame pacing for 90 and 120 Hz displays.
+- Smart upscaling (edge-adaptive, after AMD FSR 1) for a picture smaller than the display, meant for 720p: drawn small, enlarged
+  sharply. Saves power.
+- Made to use less power: fewer whole-picture transfers in the GPU, lower CPU clocks when there is time left, a 60 Hz display mode at
+  30 and 60 frames per second.
 - Anti-aliasing, 16x anisotropic filtering, original 16:9 or stretched to the whole display.
 - The GamePad screen in a corner, automatic, on its own or off.
 - Display of frame rate, temperature and load; other Adreno drivers can be installed.
@@ -52,6 +56,8 @@ copy of the game, and everything made from it (generated code, pictures, the APK
 
 - Only the EU version with update 16. Android: arm64, Android 13 or newer, Vulkan 1.3. Tested on one phone, a Galaxy S26
   Ultra; at 60 frames per second it gets warm after some minutes and slows down.
+- The power saving of 27 December 2026 has been checked on the PC (the same picture in two levels). On the phone it is not measured yet
+  for this game; the same changes saved about a quarter in the Trap Team port.
 - Two players have not been tested.
 - Only some kinds of SWAP zones have been tested with the cheat, and a few dialogues cannot be skipped.
 - The translations apart from German and English have not been proofread. Corrections are welcome
@@ -80,6 +86,9 @@ The scripts expect everything in `C:\SwapPort`.
    menu pictures with `tools\portraits.py` and `tools\hat_pictures.py`
 4. Needed: Visual Studio 2022 build tools, LLVM, CMake, Ninja, JDK 17, Android SDK 36 with NDK 30.0.16248370
 5. `tools\phone_build.ps1 -NoInstall` builds the APK (Gradle fetches the Android build tools from Google)
+
+Optional: `tools\profile_build.ps1` and `tools\profile_run.ps1` play some levels on the PC and make a profile that lets the compiler
+optimize the phone version. `tools/power_test.ps1` compares settings by the phone's own current meter.
 
 On the first start the app guides through its setup.
 
